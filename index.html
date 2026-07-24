@@ -1,0 +1,2303 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#140f33">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Kaart Strijd">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<script>
+if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
+  addEventListener('load', function(){ navigator.serviceWorker.register('sw.js'); });
+}
+</script>
+<title>Pokémon Kaart Strijd</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --sky1:#140f33; --sky2:#2c2166; --sky3:#4b2f8f;
+  --gold:#ffd94d; --gold-deep:#f5a623;
+  --red:#ff5d5d;
+  --ink:#ffffff; --ink-soft:#cfc8ff;
+  --panel:rgba(255,255,255,.10); --panel-line:rgba(255,255,255,.22);
+  --good:#43d97b; --mid:#ffce3d; --bad:#ff5d5d;
+}
+*{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+html,body{margin:0;padding:0;height:100%;}
+body{
+  font-family:'Nunito','Trebuchet MS',system-ui,sans-serif;
+  color:var(--ink);
+  background:linear-gradient(180deg,var(--sky1) 0%,var(--sky2) 55%,var(--sky3) 100%);
+  min-height:100dvh; overflow:hidden; touch-action:manipulation;
+  -webkit-user-select:none; user-select:none;
+}
+h1,h2,.display{font-family:'Baloo 2','Trebuchet MS',system-ui,sans-serif;}
+button{font-family:inherit;}
+
+/* ===== sterrenhemel ===== */
+#stars{position:fixed;inset:0;z-index:0;pointer-events:none;}
+#fx{position:fixed;inset:0;z-index:50;pointer-events:none;}
+#flash{position:fixed;inset:0;background:#fff;opacity:0;z-index:40;pointer-events:none;transition:opacity .12s;}
+
+.screen{position:fixed;inset:0;display:flex;flex-direction:column;z-index:10;
+  padding:max(12px,env(safe-area-inset-top)) 16px max(14px,env(safe-area-inset-bottom));}
+.hidden{display:none !important;}
+
+/* ===== scan-scherm ===== */
+#scr-scan{align-items:center; overflow-y:auto;}
+.logo{margin:6px 0 2px; text-align:center;}
+.logo h1{margin:0;font-size:clamp(26px,7.5vw,40px);font-weight:800;letter-spacing:.5px;line-height:1.05;
+  background:linear-gradient(180deg,#fff 20%,var(--gold) 75%);
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+  filter:drop-shadow(0 3px 0 rgba(0,0,0,.35));}
+.logo .sub{color:var(--ink-soft);font-size:13px;font-weight:800;letter-spacing:3px;text-transform:uppercase;margin-top:2px;}
+
+.slots{width:100%;max-width:430px;display:flex;flex-direction:column;align-items:center;gap:4px;margin-top:10px;flex:1;}
+.slot{
+  width:100%;border-radius:22px;border:3px dashed var(--panel-line);
+  background:var(--panel);backdrop-filter:blur(6px);
+  min-height:132px;display:flex;align-items:center;justify-content:center;
+  padding:12px;position:relative;transition:border-color .2s, box-shadow .2s;
+}
+.slot.filled{border-style:solid;border-color:var(--gold);box-shadow:0 0 24px rgba(255,217,77,.28), inset 0 0 30px rgba(255,217,77,.06);}
+.slot .empty-btn{
+  display:flex;flex-direction:column;align-items:center;gap:6px;background:none;border:0;color:var(--ink);
+  font-weight:800;font-size:17px;cursor:pointer;padding:10px 20px;width:100%;
+}
+.slot .empty-btn .cam{
+  width:64px;height:64px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+  background:radial-gradient(circle at 30% 30%, #fff2b8, var(--gold) 60%, var(--gold-deep));
+  box-shadow:0 6px 0 rgba(0,0,0,.28);font-size:30px;
+}
+.slot .empty-btn small{color:var(--ink-soft);font-weight:600;font-size:12px;}
+.slot .alt-row{display:flex;gap:14px;margin-top:2px;}
+.slot .linkish{background:none;border:0;color:var(--ink-soft);text-decoration:underline;font-size:12.5px;font-weight:700;cursor:pointer;padding:4px;}
+.slot .scanning{display:flex;flex-direction:column;align-items:center;gap:10px;padding:8px;}
+.spinner{width:46px;height:46px;border-radius:50%;border:5px solid rgba(255,255,255,.2);border-top-color:var(--gold);animation:spin 0.9s linear infinite;}
+@keyframes spin{to{transform:rotate(360deg)}}
+.scan-txt{font-weight:800;font-size:14px;color:var(--ink-soft);}
+.cardrow{display:flex;align-items:center;gap:14px;width:100%;}
+.cardrow img.cardimg{width:96px;border-radius:6px;box-shadow:0 6px 16px rgba(0,0,0,.45);flex:none;}
+.cardrow .meta{flex:1;min-width:0;}
+.cardrow .meta .nm{font-family:'Baloo 2';font-size:20px;font-weight:800;line-height:1.1;}
+.cardrow .meta .lv{color:var(--gold);font-weight:800;font-size:13px;}
+.cardrow .meta .st{color:var(--ink-soft);font-size:12px;font-weight:700;}
+.btnrow{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;}
+.btn{
+  border:0;border-radius:14px;padding:10px 16px;font-weight:800;font-size:15px;cursor:pointer;
+  color:#1c1436;background:linear-gradient(180deg,#fff,#e9e4ff);box-shadow:0 4px 0 rgba(0,0,0,.28);
+}
+.btn:active{transform:translateY(2px);box-shadow:0 2px 0 rgba(0,0,0,.28);}
+.btn.ok{background:linear-gradient(180deg,#7dffb0,var(--good));color:#0b3a1e;}
+.btn.ghost{background:rgba(255,255,255,.14);color:#fff;box-shadow:none;border:2px solid var(--panel-line);}
+.btn.small{padding:7px 12px;font-size:13px;border-radius:11px;}
+
+.vs{
+  font-family:'Baloo 2';font-size:30px;font-weight:800;color:#1c1436;line-height:1;
+  background:radial-gradient(circle at 30% 25%, #fff3bd, var(--gold) 55%, var(--gold-deep));
+  border-radius:50%;width:66px;height:66px;display:flex;align-items:center;justify-content:center;
+  box-shadow:0 0 26px rgba(255,217,77,.55), 0 5px 0 rgba(0,0,0,.3);
+  transform:rotate(-8deg); z-index:2; margin:-8px 0;
+  animation:vspulse 2.2s ease-in-out infinite;
+}
+@keyframes vspulse{0%,100%{transform:rotate(-8deg) scale(1)}50%{transform:rotate(-8deg) scale(1.09)}}
+
+#btn-fight{
+  margin-top:14px;width:100%;max-width:430px;border:0;border-radius:20px;padding:16px;
+  font-family:'Baloo 2';font-size:24px;font-weight:800;letter-spacing:1px;cursor:pointer;color:#5c1010;
+  background:linear-gradient(180deg,#ffd94d,#ffab2e);box-shadow:0 7px 0 #a3540c, 0 12px 26px rgba(0,0,0,.4);
+  transition:filter .2s;
+}
+#btn-fight:disabled{filter:grayscale(.85) brightness(.6);cursor:default;}
+#btn-fight:not(:disabled):active{transform:translateY(4px);box-shadow:0 3px 0 #a3540c;}
+.hint{color:var(--ink-soft);font-size:12px;text-align:center;margin:10px 0 0;max-width:340px;}
+
+#btn-mute{position:fixed;top:max(10px,env(safe-area-inset-top));right:12px;z-index:60;
+  width:42px;height:42px;border-radius:50%;border:2px solid var(--panel-line);background:var(--panel);
+  color:#fff;font-size:18px;cursor:pointer;backdrop-filter:blur(6px);}
+
+/* ===== kaartkiezer ===== */
+#picker{position:fixed;inset:0;z-index:70;background:rgba(12,8,32,.92);backdrop-filter:blur(8px);
+  display:flex;flex-direction:column;padding:max(12px,env(safe-area-inset-top)) 14px max(12px,env(safe-area-inset-bottom));}
+#picker header{display:flex;gap:10px;align-items:center;margin-bottom:10px;}
+#pk-search{flex:1;border-radius:14px;border:2px solid var(--panel-line);background:rgba(255,255,255,.1);
+  color:#fff;padding:11px 14px;font-size:16px;font-weight:700;outline:none;font-family:inherit;}
+#pk-search::placeholder{color:rgba(255,255,255,.45);}
+#pk-note{color:var(--gold);font-size:13px;font-weight:800;margin:0 2px 8px;}
+#pk-list{flex:1;overflow-y:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:10px;padding-bottom:10px;}
+.pk-item{background:var(--panel);border:2px solid transparent;border-radius:12px;padding:6px;cursor:pointer;text-align:center;}
+.pk-item:active{border-color:var(--gold);}
+.pk-item img{width:100%;border-radius:5px;display:block;background:rgba(255,255,255,.06);min-height:110px;}
+.pk-item .nm{font-size:11.5px;font-weight:800;margin-top:4px;line-height:1.15;}
+.pk-item .lv{font-size:10px;color:var(--gold);font-weight:800;}
+
+/* ===== strijd-scherm ===== */
+#scr-battle{padding:0;}
+#arena{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:space-between;
+  padding:max(10px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inset-bottom));}
+#scr-battle.shake{animation:shake .45s;}
+@keyframes shake{
+  0%,100%{transform:translate(0,0)}
+  15%{transform:translate(-9px,4px)} 30%{transform:translate(8px,-5px)}
+  45%{transform:translate(-7px,-4px)} 60%{transform:translate(6px,4px)}
+  75%{transform:translate(-4px,2px)} 90%{transform:translate(3px,-2px)}
+}
+.cb{display:flex;align-items:center;gap:8px;width:100%;}
+.cb.top{justify-content:flex-start;margin-top:34px;}
+.cb.bottom{justify-content:flex-end;}
+.cb .stage{position:relative;width:min(44vw,215px);height:min(44vw,215px);flex:none;
+  display:flex;align-items:flex-end;justify-content:center;perspective:700px;}
+.cb .ring{position:absolute;bottom:2px;left:50%;transform:translateX(-50%);
+  width:88%;height:26%;border-radius:50%;
+  background:radial-gradient(ellipse at center, rgba(255,255,255,.35), rgba(255,255,255,.05) 60%, transparent 72%);
+  filter:blur(1px);}
+.cb .sprite{width:92%;height:auto;position:relative;z-index:2;
+  filter:drop-shadow(0 10px 14px rgba(0,0,0,.5));
+  animation:bob 2.6s ease-in-out infinite; transition:transform .28s ease, filter .3s, opacity .4s;}
+.cb.bottom .sprite{transform:scaleX(-1);}
+@keyframes bob{0%,100%{translate:0 0}50%{translate:0 -8px}}
+.cb .sprite.hitflash{filter:drop-shadow(0 0 18px #fff) brightness(3);}
+.cb .sprite.ko{animation:kofall 1s forwards;}
+@keyframes kofall{
+  30%{filter:grayscale(1) brightness(.7);}
+  100%{transform:rotate(80deg) translateY(70px);opacity:0;filter:grayscale(1);}
+}
+.cb.bottom .sprite.ko{animation:kofall2 1s forwards;}
+@keyframes kofall2{
+  30%{filter:grayscale(1) brightness(.7);}
+  100%{transform:scaleX(-1) rotate(-80deg) translateY(70px);opacity:0;filter:grayscale(1);}
+}
+.cb .aura{position:absolute;left:50%;top:52%;transform:translate(-50%,-50%);width:110%;height:110%;
+  border-radius:50%;opacity:0;transition:opacity .4s;z-index:1;pointer-events:none;
+  background:radial-gradient(circle, var(--aura,#fff) 0%, transparent 62%);filter:blur(6px);}
+.cb .aura.on{opacity:.55;animation:aurapulse .8s ease-in-out infinite;}
+@keyframes aurapulse{0%,100%{transform:translate(-50%,-50%) scale(1)}50%{transform:translate(-50%,-50%) scale(1.18)}}
+.cb .sprite.dim{filter:brightness(.5) drop-shadow(0 10px 14px rgba(0,0,0,.5));}
+.cb.top .sprite.knock{animation:knockT .8s;}
+@keyframes knockT{0%{transform:translate(0,0)}22%{transform:translate(32px,-26px) rotate(9deg) rotateY(52deg)}55%{transform:translate(12px,-8px) rotate(-6deg) rotateY(-22deg)}100%{transform:translate(0,0)}}
+.cb.bottom .sprite.knock{animation:knockB .8s;}
+@keyframes knockB{0%{transform:scaleX(-1)}22%{transform:scaleX(-1) translate(32px,26px) rotate(-9deg) rotateY(52deg)}55%{transform:scaleX(-1) translate(12px,8px) rotate(6deg) rotateY(-22deg)}100%{transform:scaleX(-1)}}
+#arena{will-change:transform;}
+#starter, #tourpick{position:fixed;inset:0;z-index:62;background:rgba(10,6,28,.8);backdrop-filter:blur(7px);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:22px;text-align:center;}
+#starter h2, #tourpick h2{font-family:'Baloo 2';font-size:clamp(24px,7.5vw,36px);margin:0;
+  background:linear-gradient(180deg,#fff 20%,var(--gold) 75%);-webkit-background-clip:text;background-clip:text;color:transparent;
+  filter:drop-shadow(0 3px 0 rgba(0,0,0,.4));}
+.st-row{display:flex;gap:16px;width:100%;max-width:440px;justify-content:center;}
+.st-pick{flex:1;max-width:190px;background:var(--panel);border:3px solid var(--panel-line);border-radius:22px;
+  padding:16px 10px 12px;display:flex;flex-direction:column;align-items:center;gap:8px;cursor:pointer;color:#fff;
+  transition:transform .15s, border-color .15s;}
+.st-pick:active{border-color:var(--gold);transform:scale(.94);}
+.st-pick img{width:100%;max-width:150px;filter:drop-shadow(0 8px 12px rgba(0,0,0,.5));animation:bob 2.4s ease-in-out infinite;}
+.st-pick span{font-family:'Baloo 2';font-weight:800;font-size:17px;}
+#st-coin{background:none;border:0;color:var(--ink-soft);text-decoration:underline;font-size:14.5px;font-weight:800;cursor:pointer;font-family:inherit;padding:8px;}
+#attack-menu{position:fixed;left:0;right:0;bottom:0;z-index:63;background:rgba(16,10,40,.96);
+  border-top:3px solid var(--gold);border-radius:24px 24px 0 0;
+  padding:14px 16px max(16px,env(safe-area-inset-bottom));
+  box-shadow:0 -10px 40px rgba(0,0,0,.55);backdrop-filter:blur(8px);animation:slideup .3s;}
+@keyframes slideup{from{transform:translateY(100%)}to{transform:translateY(0)}}
+.am-head{display:flex;align-items:center;gap:10px;margin-bottom:10px;}
+.am-head img{width:48px;height:48px;object-fit:contain;filter:drop-shadow(0 3px 5px rgba(0,0,0,.5));}
+.am-head span{font-family:'Baloo 2';font-weight:800;font-size:17px;}
+#am-list{display:flex;flex-direction:column;gap:9px;}
+.am-att{display:flex;align-items:center;gap:12px;width:100%;border:2.5px solid var(--panel-line);
+  background:var(--panel);border-radius:16px;padding:12px 14px;color:#fff;cursor:pointer;text-align:left;
+  transition:border-color .15s, transform .1s;font-family:inherit;}
+.am-att:active{border-color:var(--gold);transform:scale(.97);}
+.am-cost{font-size:17px;letter-spacing:1px;flex:none;min-width:60px;}
+.am-n{flex:1;font-weight:800;font-size:16px;}
+.am-d{font-family:'Baloo 2';font-weight:800;font-size:23px;color:var(--gold);flex:none;}
+#am-dice{margin-top:10px;width:100%;background:none;border:2px dashed var(--panel-line);border-radius:14px;
+  color:var(--ink-soft);font-weight:800;font-size:14.5px;padding:10px;cursor:pointer;font-family:inherit;}
+
+/* ===== start & league ===== */
+#btn-home{position:fixed;top:max(10px,env(safe-area-inset-top));left:12px;z-index:60;
+  width:42px;height:42px;border-radius:50%;border:2px solid var(--panel-line);background:var(--panel);
+  color:#fff;font-size:18px;cursor:pointer;backdrop-filter:blur(6px);}
+#scr-home{align-items:center;}
+.home-btns{display:flex;flex-direction:column;gap:14px;width:100%;max-width:420px;margin-top:26px;}
+.mode-btn{display:flex;align-items:center;gap:14px;background:var(--panel);border:3px solid var(--panel-line);
+  border-radius:22px;padding:18px 16px;color:#fff;cursor:pointer;text-align:left;
+  transition:border-color .15s, transform .1s;font-family:inherit;}
+.mode-btn:active{border-color:var(--gold);transform:scale(.97);}
+.mode-btn .mb-emo{font-size:40px;}
+.mode-btn .mb-t{font-family:'Baloo 2';font-weight:800;font-size:21px;display:block;line-height:1.1;}
+.mode-btn small{color:var(--ink-soft);font-weight:700;font-size:12.5px;display:block;margin-top:3px;}
+
+/* ===== duo & mini hp ===== */
+.cb.top.duo .panel-inf{display:none;}
+.cb.top.duo{justify-content:space-evenly;}
+.cb.top.duo .stage{width:min(40vw,185px);height:min(40vw,185px);}
+.mini-hp{position:absolute;left:5%;right:5%;bottom:-8px;z-index:3;}
+.mini-hp .mrow{height:11px;border-radius:7px;background:rgba(0,0,0,.5);border:1.5px solid rgba(255,255,255,.3);overflow:hidden;}
+.mini-hp .mfill{height:100%;width:100%;background:linear-gradient(180deg,#8dffb9,var(--good));
+  transition:width 1.5s cubic-bezier(.2,.8,.3,1), background .4s;border-radius:7px;}
+.mini-hp .mfill.mid{background:linear-gradient(180deg,#ffe38a,var(--mid));}
+.mini-hp .mfill.lo{background:linear-gradient(180deg,#ff9d9d,var(--bad));}
+.mini-hp .mtxt{display:block;text-align:center;font-size:11px;font-weight:800;color:#fff;margin-top:3px;text-shadow:0 1px 3px #000;}
+
+/* ===== rekensom ===== */
+#question{position:fixed;inset:0;z-index:66;background:rgba(10,6,28,.7);backdrop-filter:blur(4px);
+  display:flex;align-items:flex-end;justify-content:center;}
+.q-card{width:100%;max-width:520px;background:rgba(18,12,44,.98);border-top:3px solid var(--gold);
+  border-radius:26px 26px 0 0;padding:16px 18px max(14px,env(safe-area-inset-bottom));
+  box-shadow:0 -10px 40px rgba(0,0,0,.6);animation:slideup .3s;}
+#q-ctx{display:flex;align-items:center;gap:10px;font-weight:800;font-size:15.5px;margin-bottom:6px;color:var(--ink-soft);}
+#q-ctx img{width:46px;height:46px;object-fit:contain;flex:none;}
+#q-eq{font-family:'Baloo 2';font-weight:800;font-size:clamp(30px,9vw,44px);text-align:center;margin:6px 0 10px;letter-spacing:2px;}
+#q-eq .q-ans{display:inline-block;min-width:1.5em;border-bottom:4px solid var(--gold);color:var(--gold);text-align:center;}
+#q-eq.good, #q-eq.good .q-ans{color:var(--good);border-color:var(--good);}
+#q-eq.bad{animation:qshake .4s;}
+@keyframes qshake{0%,100%{transform:translateX(0)}25%{transform:translateX(-10px)}50%{transform:translateX(9px)}75%{transform:translateX(-6px)}}
+#q-hint{background:rgba(255,255,255,.08);border:2px dashed var(--panel-line);border-radius:14px;
+  padding:10px;margin-bottom:10px;font-weight:800;text-align:center;font-size:15px;line-height:1.55;}
+#q-hint .dotrow{display:flex;flex-wrap:wrap;gap:5px;justify-content:center;margin:4px 0;}
+#q-hint .dot{width:20px;height:20px;border-radius:50%;background:var(--gold);display:inline-block;}
+#q-hint .dot.b{background:#3fa9ff;}
+#q-hint .dot.x{background:#5a5470;position:relative;}
+#q-hint .dot.x::after{content:'✕';position:absolute;inset:0;color:#ff5d5d;font-size:14px;line-height:20px;text-align:center;font-weight:800;}
+#q-pad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;}
+.q-key{border:2px solid var(--panel-line);border-radius:14px;padding:13px 0;font-family:'Baloo 2';
+  font-size:24px;font-weight:800;cursor:pointer;background:rgba(255,255,255,.12);color:#fff;}
+.q-key:active{background:rgba(255,255,255,.28);}
+.q-key.ok{background:linear-gradient(180deg,#7dffb0,var(--good));color:#0b3a1e;border:0;}
+
+/* ===== badge win ===== */
+#badgewin{position:fixed;inset:0;z-index:67;background:rgba(10,6,28,.85);backdrop-filter:blur(7px);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:22px;text-align:center;}
+#bw-emo{font-size:110px;line-height:1;filter:drop-shadow(0 0 34px rgba(255,217,77,.8));animation:winbob 1.6s ease-in-out infinite;}
+#bw-title{font-family:'Baloo 2';font-size:clamp(26px,8vw,40px);font-weight:800;margin:0;line-height:1.1;
+  background:linear-gradient(180deg,#fff 20%,var(--gold) 75%);-webkit-background-clip:text;background-clip:text;color:transparent;
+  filter:drop-shadow(0 3px 0 rgba(0,0,0,.4));}
+#bw-sub{color:var(--ink-soft);font-weight:800;margin:0;}
+
+/* ===== avonturenkaart ===== */
+#scr-league{padding:0;display:flex;flex-direction:column;align-items:stretch;}
+#lg-head{text-align:center;padding:max(10px,env(safe-area-inset-top)) 0 4px;}
+#lg-head h1{margin:0;font-family:'Baloo 2';font-size:24px;font-weight:800;
+  background:linear-gradient(180deg,#fff 20%,var(--gold) 75%);-webkit-background-clip:text;background-clip:text;color:transparent;}
+#lg-head .sub{color:var(--ink-soft);font-size:11px;font-weight:800;letter-spacing:2px;text-transform:uppercase;}
+#map-scroll{flex:1;width:100%;overflow-y:auto;-webkit-overflow-scrolling:touch;}
+#map-wrap{position:relative;width:100%;max-width:440px;margin:0 auto;height:1850px;}
+#map-svg{position:absolute;inset:0;width:100%;height:100%;}
+.gnode{position:absolute;transform:translate(-50%,-50%);text-align:center;cursor:pointer;z-index:3;width:74px;}
+.gnode .be{font-size:34px;line-height:1;display:inline-block;
+  background:var(--panel);border:3px solid var(--panel-line);border-radius:50%;
+  width:60px;height:60px;display:flex;align-items:center;justify-content:center;margin:0 auto;
+  filter:grayscale(1) opacity(.55);backdrop-filter:blur(4px);}
+.gnode .bn{font-size:11px;font-weight:800;color:var(--ink-soft);margin-top:3px;text-shadow:0 1px 3px #000;}
+.gnode.won .be{filter:none;border-color:var(--gold);box-shadow:0 0 16px rgba(255,217,77,.45);}
+.gnode.now .be{filter:none;border-color:var(--gold);animation:vspulse 2s ease-in-out infinite;background:rgba(255,217,77,.18);}
+.gnode.league .be{width:78px;height:78px;font-size:44px;}
+.tdot{position:absolute;transform:translate(-50%,-50%);z-index:2;font-size:12.5px;line-height:1;
+  font-family:'Baloo 2';font-weight:800;color:var(--ink-soft);
+  width:27px;height:27px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+  background:rgba(20,15,51,.85);border:2px solid var(--panel-line);}
+.tdot.done{border-color:var(--gold);font-size:14px;}
+.tdot.lockd{opacity:.45;}
+#rp-lbl{font-size:12px;font-weight:800;color:var(--ink-soft);margin-bottom:2px;}
+#rp-rounds{display:flex;gap:9px;justify-content:space-between;}
+.rnd{flex:1;aspect-ratio:1;max-width:62px;border-radius:50%;border:2.5px solid var(--panel-line);
+  background:var(--panel);color:#fff;font-family:'Baloo 2';font-weight:800;font-size:20px;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;transition:border-color .15s, transform .1s;}
+.rnd:active{border-color:var(--gold);transform:scale(.92);}
+.rnd.done{border-color:var(--gold);background:rgba(255,217,77,.15);}
+.mdeco{position:absolute;transform:translate(-50%,-50%);font-size:26px;opacity:.8;pointer-events:none;z-index:1;}
+#hero{position:absolute;transform:translate(-50%,-90%);font-size:30px;z-index:4;pointer-events:none;
+  filter:drop-shadow(0 3px 4px rgba(0,0,0,.6));animation:bob 1.6s ease-in-out infinite;}
+
+/* ===== route paneel ===== */
+#route-panel{position:fixed;left:0;right:0;bottom:0;z-index:63;background:rgba(16,10,40,.97);
+  border-top:3px solid var(--gold);border-radius:24px 24px 0 0;
+  padding:16px 16px max(16px,env(safe-area-inset-bottom));box-shadow:0 -10px 40px rgba(0,0,0,.55);
+  backdrop-filter:blur(8px);animation:slideup .3s;}
+.rp-head{display:flex;align-items:center;gap:12px;margin-bottom:12px;}
+#rp-emo{font-size:40px;}
+#rp-title{font-family:'Baloo 2';font-weight:800;font-size:19px;}
+#rp-skill{color:var(--ink-soft);font-weight:700;font-size:13px;line-height:1.4;}
+#rp-btns{display:flex;flex-direction:column;gap:9px;}
+.rp-btn{display:flex;align-items:center;gap:10px;width:100%;border:2.5px solid var(--panel-line);
+  background:var(--panel);border-radius:16px;padding:12px 14px;color:#fff;cursor:pointer;text-align:left;
+  font-weight:800;font-size:15px;font-family:inherit;transition:border-color .15s, transform .1s;}
+.rp-btn:active{border-color:var(--gold);transform:scale(.97);}
+.rp-btn .st{margin-left:auto;font-size:17px;}
+.rp-btn.gymb{background:linear-gradient(180deg,rgba(255,217,77,.25),rgba(255,171,46,.2));border-color:var(--gold);}
+.rp-btn small{display:block;font-weight:700;color:var(--ink-soft);font-size:11.5px;}
+#rp-close{display:block;margin:10px auto 0;background:none;border:0;color:var(--ink-soft);
+  text-decoration:underline;font-weight:800;font-size:13.5px;cursor:pointer;font-family:inherit;padding:4px;}
+
+/* ===== interactieve hulpmiddelen ===== */
+#q-help{position:absolute;top:12px;right:14px;border:2px solid var(--panel-line);background:var(--panel);
+  color:#fff;font-weight:800;font-size:13.5px;border-radius:999px;padding:7px 13px;cursor:pointer;font-family:inherit;}
+.q-card{position:relative;}
+.fillbox{display:inline-flex;align-items:center;justify-content:center;min-width:44px;height:38px;
+  border:2.5px dashed var(--gold);border-radius:10px;background:rgba(255,217,77,.1);
+  font-family:'Baloo 2';font-size:22px;font-weight:800;color:var(--gold);cursor:pointer;
+  vertical-align:middle;margin:0 3px;padding:0 6px;}
+.fillbox.sel{border-style:solid;background:rgba(255,217,77,.25);box-shadow:0 0 10px rgba(255,217,77,.5);}
+.fillbox.done{border:2.5px solid var(--good);color:var(--good);background:rgba(67,217,123,.12);cursor:default;}
+.fillbox.err{animation:qshake .35s;border-color:var(--bad);color:var(--bad);}
+.aid-line{margin:7px 0;font-family:'Baloo 2';font-size:20px;font-weight:800;}
+.split-top{font-family:'Baloo 2';font-size:26px;font-weight:800;}
+.split-legs{display:flex;justify-content:center;gap:26px;position:relative;margin-top:2px;}
+.split-legs::before,.split-legs::after{content:'';position:absolute;top:-8px;width:2.5px;height:14px;background:var(--ink-soft);}
+.split-legs::before{left:calc(50% - 20px);transform:rotate(30deg);}
+.split-legs::after{left:calc(50% + 18px);transform:rotate(-30deg);}
+.kolom-row{display:flex;justify-content:center;align-items:center;gap:6px;font-family:'Baloo 2';font-size:21px;font-weight:800;margin:3px 0;}
+.kolom-row .te{border:2.5px solid var(--ink-soft);border-radius:8px;padding:2px 8px;display:inline-flex;gap:10px;}
+.kolom-row .te i{font-style:normal;border-left:2px dashed var(--ink-soft);padding-left:10px;}
+#nl-svg{width:100%;height:96px;display:block;}
+#nl-jump{border:0;border-radius:12px;padding:9px 18px;font-family:'Baloo 2';font-weight:800;font-size:16px;
+  background:linear-gradient(180deg,#7dffb0,var(--good));color:#0b3a1e;cursor:pointer;margin-top:4px;}
+.panel-inf{flex:1;max-width:230px;background:var(--panel);border:2px solid var(--panel-line);
+  border-radius:16px;padding:9px 12px;backdrop-filter:blur(6px);}
+.panel-inf .nm{font-family:'Baloo 2';font-weight:800;font-size:17px;line-height:1.1;display:flex;justify-content:space-between;gap:6px;align-items:baseline;}
+.panel-inf .nm .lv{color:var(--gold);font-size:12px;flex:none;}
+.bar{height:13px;border-radius:8px;background:rgba(0,0,0,.45);margin-top:6px;overflow:hidden;border:1.5px solid rgba(255,255,255,.25);}
+.bar .fill{height:100%;width:100%;border-radius:8px;background:linear-gradient(180deg,#8dffb9,var(--good));transition:width 1.5s cubic-bezier(.2,.8,.3,1), background .4s;}
+.bar .fill.mid{background:linear-gradient(180deg,#ffe38a,var(--mid));}
+.bar .fill.lo{background:linear-gradient(180deg,#ff9d9d,var(--bad));}
+.hp-txt{font-size:11.5px;font-weight:800;color:var(--ink-soft);margin-top:4px;text-align:right;}
+
+#banner{position:absolute;left:50%;top:47%;transform:translate(-50%,-50%) scale(.6);opacity:0;z-index:30;
+  background:rgba(14,9,38,.88);border:2.5px solid var(--gold);border-radius:18px;
+  padding:12px 22px;font-family:'Baloo 2';font-size:clamp(17px,5vw,24px);font-weight:800;text-align:center;
+  max-width:86vw;box-shadow:0 0 34px rgba(255,217,77,.3);transition:transform .22s cubic-bezier(.2,1.6,.4,1), opacity .2s;}
+#banner.show{opacity:1;transform:translate(-50%,-50%) scale(1);}
+#banner .tag{display:block;font-size:13px;color:var(--gold);letter-spacing:1px;}
+#banner .brow{display:flex;align-items:center;justify-content:center;gap:12px;margin-bottom:4px;}
+#banner .bimg{width:56px;height:56px;object-fit:contain;filter:drop-shadow(0 2px 5px rgba(0,0,0,.5));}
+#banner .bemo{font-size:38px;line-height:1;animation:emopulse .7s ease-in-out infinite;}
+@keyframes emopulse{0%,100%{transform:scale(1)}50%{transform:scale(1.25)}}
+
+.chip{position:absolute;z-index:31;font-family:'Baloo 2';font-weight:800;font-size:17px;color:#fff;
+  background:var(--red);padding:5px 13px;border-radius:999px;box-shadow:0 4px 12px rgba(0,0,0,.4);
+  animation:chippop 1.3s forwards;white-space:nowrap;}
+.chip.blue{background:#3f7dff;}
+@keyframes chippop{0%{transform:scale(.3);opacity:0}18%{transform:scale(1.15);opacity:1}30%{transform:scale(1)}80%{opacity:1}100%{opacity:0;transform:translateY(-16px)}}
+
+.dmg{position:absolute;z-index:32;font-family:'Baloo 2';font-weight:800;font-size:56px;color:#fff;
+  -webkit-text-stroke:2.5px #b3202a; text-shadow:0 5px 0 rgba(0,0,0,.35);
+  animation:dmgpop 1.1s forwards;pointer-events:none;}
+@keyframes dmgpop{0%{transform:scale(.2);opacity:0}15%{transform:scale(1.3);opacity:1}30%{transform:scale(1)}75%{opacity:1;translate:0 -10px}100%{opacity:0;translate:0 -34px}}
+
+#coin-wrap{position:absolute;left:50%;top:47%;transform:translate(-50%,-50%);z-index:35;display:none;
+  flex-direction:column;align-items:center;gap:10px;}
+#coin{width:82px;height:82px;border-radius:50%;position:relative;transform-style:preserve-3d;
+  transition:transform 1s cubic-bezier(.25,.9,.3,1);}
+#coin .face{position:absolute;inset:0;border-radius:50%;display:flex;align-items:center;justify-content:center;
+  font-family:'Baloo 2';font-size:36px;font-weight:800;color:#6b4a05;backface-visibility:hidden;
+  background:radial-gradient(circle at 32% 28%, #fff3bd, var(--gold) 55%, var(--gold-deep));
+  border:3px solid #b47a12;box-shadow:0 0 26px rgba(255,217,77,.6);}
+#coin .face.back{transform:rotateY(180deg);}
+#coin-label{font-family:'Baloo 2';font-weight:800;font-size:19px;background:rgba(14,9,38,.85);
+  padding:6px 16px;border-radius:999px;border:2px solid var(--panel-line);}
+
+/* ===== winnaar ===== */
+#victory{position:fixed;inset:0;z-index:65;background:rgba(10,6,28,.82);backdrop-filter:blur(7px);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:22px;text-align:center;}
+#vc-img{width:min(58vw,260px);filter:drop-shadow(0 0 34px rgba(255,217,77,.8));animation:winbob 1.6s ease-in-out infinite;}
+@keyframes winbob{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-12px) scale(1.04)}}
+#vc-title{font-family:'Baloo 2';font-size:clamp(30px,9vw,46px);font-weight:800;margin:0;line-height:1.05;
+  background:linear-gradient(180deg,#fff 20%,var(--gold) 75%);-webkit-background-clip:text;background-clip:text;color:transparent;
+  filter:drop-shadow(0 3px 0 rgba(0,0,0,.4));}
+#vc-sub{color:var(--ink-soft);font-weight:800;margin:0;}
+#victory .btnrow{justify-content:center;}
+#victory .btn{font-size:17px;padding:13px 20px;}
+
+@media (prefers-reduced-motion: reduce){
+  .cb .sprite,.vs,#vc-img{animation:none;}
+}
+</style>
+</head>
+<body>
+<canvas id="stars"></canvas>
+<canvas id="fx"></canvas>
+<div id="flash"></div>
+<button id="btn-mute" title="Geluid aan/uit">🔊</button>
+<button id="btn-home" class="hidden" title="Naar start">🏠</button>
+
+<!-- ===== START ===== -->
+<section class="screen" id="scr-home">
+  <div class="logo" style="margin-top:8vh">
+    <h1>Pokémon<br>Kaart Strijd</h1>
+    <div class="sub">kies een spel</div>
+  </div>
+  <div class="home-btns">
+    <button class="mode-btn" id="btn-mode-scan">
+      <span class="mb-emo">📷</span>
+      <div><span class="mb-t">Kaart Strijd</span><small>Scan 2 kaarten en laat ze vechten</small></div>
+    </button>
+    <button class="mode-btn" id="btn-mode-league">
+      <span class="mb-emo">🧮</span>
+      <div><span class="mb-t">Reken Toernooi</span><small>Win 8 badges en word Pokémon Master</small></div>
+    </button>
+  </div>
+</section>
+
+<!-- ===== LEAGUE KAART ===== -->
+<section class="screen hidden" id="scr-league">
+  <div id="lg-head">
+    <h1>Pokémon League</h1>
+    <div class="sub">jouw reis naar de top</div>
+  </div>
+  <div id="map-scroll"><div id="map-wrap">
+    <svg id="map-svg" xmlns="http://www.w3.org/2000/svg"></svg>
+  </div></div>
+</section>
+
+<!-- ===== ROUTE PANEEL ===== -->
+<div id="route-panel" class="hidden">
+  <div class="rp-head"><span id="rp-emo"></span><div>
+    <div id="rp-title"></div><div id="rp-skill"></div>
+  </div></div>
+  <div id="rp-btns">
+    <div id="rp-lbl">Oefenrondes · van makkelijk naar moeilijk · met hulpjes</div>
+    <div id="rp-rounds"></div>
+    <button class="rp-btn gymb" id="rp-gym"></button>
+  </div>
+  <button id="rp-close">sluiten</button>
+</div>
+
+<!-- ===== SCAN ===== -->
+<section class="screen hidden" id="scr-scan">
+  <div class="logo">
+    <h1>Pokémon<br>Kaart Strijd</h1>
+    <div class="sub">scan &middot; kies &middot; vecht</div>
+  </div>
+  <div class="slots">
+    <div class="slot" id="slot0"></div>
+    <div class="vs">VS</div>
+    <div class="slot" id="slot1"></div>
+  </div>
+  <button id="btn-fight" disabled>STRIJD!</button>
+  <p class="hint">Maak een foto waarop de bovenkant van de kaart (naam, level en HP) scherp en recht in beeld is.</p>
+</section>
+
+<!-- ===== STRIJD ===== -->
+<section class="screen hidden" id="scr-battle">
+  <div id="arena">
+    <div class="cb top" id="cb1">
+      <div class="panel-inf">
+        <div class="nm"><span class="n"></span><span class="lv"></span></div>
+        <div class="bar"><div class="fill"></div></div>
+        <div class="hp-txt"></div>
+      </div>
+      <div class="stage stage-a"><div class="ring"></div><div class="aura"></div><img class="sprite" alt="">
+        <div class="mini-hp hidden"><div class="mrow"><div class="mfill"></div></div><span class="mtxt"></span></div>
+      </div>
+      <div class="stage stage-b hidden"><div class="ring"></div><div class="aura"></div><img class="sprite" alt="">
+        <div class="mini-hp hidden"><div class="mrow"><div class="mfill"></div></div><span class="mtxt"></span></div>
+      </div>
+    </div>
+    <div class="cb bottom" id="cb0">
+      <div class="stage"><div class="ring"></div><div class="aura"></div><img class="sprite" alt=""></div>
+      <div class="panel-inf">
+        <div class="nm"><span class="n"></span><span class="lv"></span></div>
+        <div class="bar"><div class="fill"></div></div>
+        <div class="hp-txt"></div>
+      </div>
+    </div>
+    <div id="banner"></div>
+    <div id="coin-wrap">
+      <div id="coin"><div class="face front">⭐</div><div class="face back">✖</div></div>
+      <div id="coin-label"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== WIE BEGINT ===== -->
+<div id="starter" class="hidden">
+  <h2>Wie mag beginnen?</h2>
+  <div class="st-row">
+    <button class="st-pick" id="st0"><img alt=""><span></span></button>
+    <button class="st-pick" id="st1"><img alt=""><span></span></button>
+  </div>
+  <button id="st-coin">🪙 Laat de munt kiezen</button>
+</div>
+
+<!-- ===== TOERNOOI: KIES POKEMON ===== -->
+<div id="tourpick" class="hidden">
+  <h2>Kies jouw Pokémon!</h2>
+  <div class="st-row" id="tp-row"></div>
+</div>
+
+<!-- ===== TOERNOOI: REKENSOM ===== -->
+<div id="question" class="hidden">
+  <div class="q-card">
+    <button id="q-help" class="hidden">🛟 Hulp</button>
+    <div id="q-ctx"></div>
+    <div id="q-eq"></div>
+    <div id="q-hint" class="hidden"></div>
+    <div id="q-pad"></div>
+  </div>
+</div>
+
+<!-- ===== TOERNOOI: BADGE ===== -->
+<div id="badgewin" class="hidden">
+  <div id="bw-emo"></div>
+  <h2 id="bw-title"></h2>
+  <p id="bw-sub"></p>
+  <div class="btnrow"><button class="btn ok" id="bw-next">Verder!</button></div>
+</div>
+
+<!-- ===== KIES AANVAL ===== -->
+<div id="attack-menu" class="hidden">
+  <div class="am-head"><img id="am-img" alt=""><span id="am-name"></span></div>
+  <div id="am-list"></div>
+  <button id="am-dice">🎲 Verras me</button>
+</div>
+
+<!-- ===== WINNAAR ===== -->
+<div id="victory" class="hidden">
+  <img id="vc-img" alt="">
+  <h2 id="vc-title"></h2>
+  <p id="vc-sub"></p>
+  <div class="btnrow">
+    <button class="btn ok" id="btn-rematch">Nog een keer!</button>
+    <button class="btn ghost" id="btn-newscan">Nieuwe kaarten scannen</button>
+  </div>
+</div>
+
+<!-- ===== KAARTKIEZER ===== -->
+<div id="picker" class="hidden">
+  <header>
+    <input id="pk-search" type="search" placeholder="Zoek een Pokémon...">
+    <button class="btn small ghost" id="pk-close">Sluiten</button>
+  </header>
+  <p id="pk-note"></p>
+  <div id="pk-list"></div>
+</div>
+
+<input type="file" id="file-cam" accept="image/*" capture="environment" hidden>
+<input type="file" id="file-gal" accept="image/*" hidden>
+
+<script>
+'use strict';
+/* ============ DATA ============ */
+const CARDS = [{"id":"base1-44","n":"Bulbasaur","l":13,"hp":40,"t":["Grass"],"a":[{"n":"Leech Seed","d":"20","c":["Grass","Grass"]}],"w":"Fire","r":"","x":1,"img":"https://images.pokemontcg.io/base1/44.png","s":"Base Set"},{"id":"base1-30","n":"Ivysaur","l":20,"hp":60,"t":["Grass"],"a":[{"n":"Vine Whip","d":"30","c":["Grass","Colorless","Colorless"]},{"n":"Poisonpowder","d":"20","c":["Grass","Grass","Grass"]}],"w":"Fire","r":"","x":2,"img":"https://images.pokemontcg.io/base1/30.png","s":"Base Set"},{"id":"base1-15","n":"Venusaur","l":67,"hp":100,"t":["Grass"],"a":[{"n":"Solarbeam","d":"60","c":["Grass","Grass","Grass","Grass"]}],"w":"Fire","r":"","x":3,"img":"https://images.pokemontcg.io/base1/15.png","s":"Base Set"},{"id":"base1-46","n":"Charmander","l":10,"hp":50,"t":["Fire"],"a":[{"n":"Scratch","d":"10","c":["Colorless"]},{"n":"Ember","d":"30","c":["Fire","Colorless"]}],"w":"Water","r":"","x":4,"img":"https://images.pokemontcg.io/base1/46.png","s":"Base Set"},{"id":"base1-24","n":"Charmeleon","l":32,"hp":80,"t":["Fire"],"a":[{"n":"Slash","d":"30","c":["Colorless","Colorless","Colorless"]},{"n":"Flamethrower","d":"50","c":["Fire","Fire","Colorless"]}],"w":"Water","r":"","x":5,"img":"https://images.pokemontcg.io/base1/24.png","s":"Base Set"},{"id":"base1-4","n":"Charizard","l":76,"hp":120,"t":["Fire"],"a":[{"n":"Fire Spin","d":"100","c":["Fire","Fire","Fire","Fire"]}],"w":"Water","r":"Fighting","x":6,"img":"https://images.pokemontcg.io/base1/4.png","s":"Base Set"},{"id":"base1-63","n":"Squirtle","l":8,"hp":40,"t":["Water"],"a":[{"n":"Bubble","d":"10","c":["Water"]},{"n":"Withdraw","d":"","c":["Water","Colorless"]}],"w":"Lightning","r":"","x":7,"img":"https://images.pokemontcg.io/base1/63.png","s":"Base Set"},{"id":"base1-42","n":"Wartortle","l":22,"hp":70,"t":["Water"],"a":[{"n":"Withdraw","d":"","c":["Water","Colorless"]},{"n":"Bite","d":"40","c":["Water","Colorless","Colorless"]}],"w":"Lightning","r":"","x":8,"img":"https://images.pokemontcg.io/base1/42.png","s":"Base Set"},{"id":"base1-2","n":"Blastoise","l":52,"hp":100,"t":["Water"],"a":[{"n":"Hydro Pump","d":"40+","c":["Water","Water","Water"]}],"w":"Lightning","r":"","x":9,"img":"https://images.pokemontcg.io/base1/2.png","s":"Base Set"},{"id":"base1-45","n":"Caterpie","l":13,"hp":40,"t":["Grass"],"a":[{"n":"String Shot","d":"10","c":["Grass"]}],"w":"Fire","r":"","x":10,"img":"https://images.pokemontcg.io/base1/45.png","s":"Base Set"},{"id":"base1-54","n":"Metapod","l":21,"hp":70,"t":["Grass"],"a":[{"n":"Stiffen","d":"","c":["Colorless","Colorless"]},{"n":"Stun Spore","d":"20","c":["Grass","Grass"]}],"w":"Fire","r":"","x":11,"img":"https://images.pokemontcg.io/base1/54.png","s":"Base Set"},{"id":"base2-33","n":"Butterfree","l":28,"hp":70,"t":["Grass"],"a":[{"n":"Whirlwind","d":"20","c":["Colorless","Colorless"]},{"n":"Mega Drain","d":"40","c":["Grass","Grass","Grass","Grass"]}],"w":"Fire","r":"Fighting","x":12,"img":"https://images.pokemontcg.io/base2/33.png","s":"Jungle"},{"id":"base1-69","n":"Weedle","l":12,"hp":40,"t":["Grass"],"a":[{"n":"Poison Sting","d":"10","c":["Grass"]}],"w":"Fire","r":"","x":13,"img":"https://images.pokemontcg.io/base1/69.png","s":"Base Set"},{"id":"base1-33","n":"Kakuna","l":23,"hp":80,"t":["Grass"],"a":[{"n":"Stiffen","d":"","c":["Colorless","Colorless"]},{"n":"Poisonpowder","d":"20","c":["Grass","Grass"]}],"w":"Fire","r":"","x":14,"img":"https://images.pokemontcg.io/base1/33.png","s":"Base Set"},{"id":"base1-17","n":"Beedrill","l":32,"hp":80,"t":["Grass"],"a":[{"n":"Twineedle","d":"30×","c":["Colorless","Colorless","Colorless"]},{"n":"Poison Sting","d":"40","c":["Grass","Grass","Grass"]}],"w":"Fire","r":"Fighting","x":15,"img":"https://images.pokemontcg.io/base1/17.png","s":"Base Set"},{"id":"base1-57","n":"Pidgey","l":8,"hp":40,"t":["Colorless"],"a":[{"n":"Whirlwind","d":"10","c":["Colorless","Colorless"]}],"w":"Lightning","r":"Fighting","x":16,"img":"https://images.pokemontcg.io/base1/57.png","s":"Base Set"},{"id":"base1-22","n":"Pidgeotto","l":36,"hp":60,"t":["Colorless"],"a":[{"n":"Whirlwind","d":"20","c":["Colorless","Colorless"]},{"n":"Mirror Move","d":"","c":["Colorless","Colorless","Colorless"]}],"w":"Lightning","r":"Fighting","x":17,"img":"https://images.pokemontcg.io/base1/22.png","s":"Base Set"},{"id":"base2-8","n":"Pidgeot","l":40,"hp":80,"t":["Colorless"],"a":[{"n":"Wing Attack","d":"20","c":["Colorless","Colorless"]},{"n":"Hurricane","d":"30","c":["Colorless","Colorless","Colorless"]}],"w":"Lightning","r":"Fighting","x":18,"img":"https://images.pokemontcg.io/base2/8.png","s":"Jungle"},{"id":"base1-61","n":"Rattata","l":9,"hp":30,"t":["Colorless"],"a":[{"n":"Bite","d":"20","c":["Colorless"]}],"w":"Fighting","r":"Psychic","x":19,"img":"https://images.pokemontcg.io/base1/61.png","s":"Base Set"},{"id":"base1-40","n":"Raticate","l":41,"hp":60,"t":["Colorless"],"a":[{"n":"Bite","d":"20","c":["Colorless"]},{"n":"Super Fang","d":"?","c":["Colorless","Colorless","Colorless"]}],"w":"Fighting","r":"Psychic","x":20,"img":"https://images.pokemontcg.io/base1/40.png","s":"Base Set"},{"id":"base2-62","n":"Spearow","l":13,"hp":50,"t":["Colorless"],"a":[{"n":"Peck","d":"10","c":["Colorless"]},{"n":"Mirror Move","d":"","c":["Colorless","Colorless","Colorless"]}],"w":"Lightning","r":"Fighting","x":21,"img":"https://images.pokemontcg.io/base2/62.png","s":"Jungle"},{"id":"base2-36","n":"Fearow","l":27,"hp":70,"t":["Colorless"],"a":[{"n":"Agility","d":"20","c":["Colorless","Colorless","Colorless"]},{"n":"Drill Peck","d":"40","c":["Colorless","Colorless","Colorless","Colorless"]}],"w":"Lightning","r":"Fighting","x":22,"img":"https://images.pokemontcg.io/base2/36.png","s":"Jungle"},{"id":"base3-46","n":"Ekans","l":10,"hp":40,"t":["Grass"],"a":[{"n":"Spit Poison","d":"","c":["Grass"]},{"n":"Wrap","d":"20","c":["Grass","Colorless"]}],"w":"Psychic","r":"","x":23,"img":"https://images.pokemontcg.io/base3/46.png","s":"Fossil"},{"id":"base3-31","n":"Arbok","l":27,"hp":60,"t":["Grass"],"a":[{"n":"Terror Strike","d":"10","c":["Grass"]},{"n":"Poison Fang","d":"20","c":["Grass","Grass","Colorless"]}],"w":"Psychic","r":"","x":24,"img":"https://images.pokemontcg.io/base3/31.png","s":"Fossil"},{"id":"base1-58","n":"Pikachu","l":12,"hp":40,"t":["Lightning"],"a":[{"n":"Gnaw","d":"10","c":["Colorless"]},{"n":"Thunder Jolt","d":"30","c":["Lightning","Colorless"]}],"w":"Fighting","r":"","x":25,"img":"https://images.pokemontcg.io/base1/58.png","s":"Base Set"},{"id":"base2-60","n":"Pikachu","l":14,"hp":50,"t":["Lightning"],"a":[{"n":"Spark","d":"20","c":["Lightning","Lightning"]}],"w":"Fighting","r":"","x":25,"img":"https://images.pokemontcg.io/base2/60.png","s":"Jungle"},{"id":"base1-14","n":"Raichu","l":40,"hp":80,"t":["Lightning"],"a":[{"n":"Agility","d":"20","c":["Lightning","Colorless","Colorless"]},{"n":"Thunder","d":"60","c":["Lightning","Lightning","Lightning","Colorless"]}],"w":"Fighting","r":"","x":26,"img":"https://images.pokemontcg.io/base1/14.png","s":"Base Set"},{"id":"base3-14","n":"Raichu","l":45,"hp":90,"t":["Lightning"],"a":[{"n":"Gigashock","d":"30","c":["Lightning","Lightning","Lightning","Lightning"]}],"w":"Fighting","r":"","x":26,"img":"https://images.pokemontcg.io/base3/14.png","s":"Fossil"},{"id":"base1-62","n":"Sandshrew","l":12,"hp":40,"t":["Fighting"],"a":[{"n":"Sand-attack","d":"10","c":["Fighting"]}],"w":"Grass","r":"Lightning","x":27,"img":"https://images.pokemontcg.io/base1/62.png","s":"Base Set"},{"id":"base3-41","n":"Sandslash","l":33,"hp":70,"t":["Fighting"],"a":[{"n":"Slash","d":"20","c":["Colorless","Colorless"]},{"n":"Fury Swipes","d":"20×","c":["Fighting","Fighting"]}],"w":"Grass","r":"Lightning","x":28,"img":"https://images.pokemontcg.io/base3/41.png","s":"Fossil"},{"id":"base2-57","n":"Nidoran ♀","l":13,"hp":60,"t":["Grass"],"a":[{"n":"Fury Swipes","d":"10×","c":["Grass"]},{"n":"Call for Family","d":"","c":["Grass","Grass"]}],"w":"Psychic","r":"","x":29,"img":"https://images.pokemontcg.io/base2/57.png","s":"Jungle"},{"id":"base2-40","n":"Nidorina","l":24,"hp":70,"t":["Grass"],"a":[{"n":"Supersonic","d":"","c":["Grass"]},{"n":"Double Kick","d":"30×","c":["Grass","Colorless","Colorless"]}],"w":"Psychic","r":"","x":30,"img":"https://images.pokemontcg.io/base2/40.png","s":"Jungle"},{"id":"base2-7","n":"Nidoqueen","l":43,"hp":90,"t":["Grass"],"a":[{"n":"Boyfriends","d":"20+","c":["Grass","Colorless"]},{"n":"Mega Punch","d":"50","c":["Grass","Grass","Colorless","Colorless"]}],"w":"Psychic","r":"","x":31,"img":"https://images.pokemontcg.io/base2/7.png","s":"Jungle"},{"id":"base1-55","n":"Nidoran ♂","l":20,"hp":40,"t":["Grass"],"a":[{"n":"Horn Hazard","d":"30","c":["Grass"]}],"w":"Psychic","r":"","x":32,"img":"https://images.pokemontcg.io/base1/55.png","s":"Base Set"},{"id":"base1-37","n":"Nidorino","l":25,"hp":60,"t":["Grass"],"a":[{"n":"Double Kick","d":"30×","c":["Grass","Colorless","Colorless"]},{"n":"Horn Drill","d":"50","c":["Grass","Grass","Colorless","Colorless"]}],"w":"Psychic","r":"","x":33,"img":"https://images.pokemontcg.io/base1/37.png","s":"Base Set"},{"id":"base1-11","n":"Nidoking","l":23,"hp":90,"t":["Grass"],"a":[{"n":"Thrash","d":"30+","c":["Grass","Colorless","Colorless"]},{"n":"Toxic","d":"20","c":["Grass","Grass","Grass"]}],"w":"Psychic","r":"","x":34,"img":"https://images.pokemontcg.io/base1/11.png","s":"Base Set"},{"id":"base1-5","n":"Clefairy","l":14,"hp":40,"t":["Colorless"],"a":[{"n":"Sing","d":"","c":["Colorless"]},{"n":"Metronome","d":"","c":["Colorless","Colorless","Colorless"]}],"w":"Fighting","r":"Psychic","x":35,"img":"https://images.pokemontcg.io/base1/5.png","s":"Base Set"},{"id":"base2-1","n":"Clefable","l":34,"hp":70,"t":["Colorless"],"a":[{"n":"Metronome","d":"","c":["Colorless"]},{"n":"Minimize","d":"","c":["Colorless","Colorless"]}],"w":"Fighting","r":"Psychic","x":36,"img":"https://images.pokemontcg.io/base2/1.png","s":"Jungle"},{"id":"base1-68","n":"Vulpix","l":11,"hp":50,"t":["Fire"],"a":[{"n":"Confuse Ray","d":"10","c":["Fire","Fire"]}],"w":"Water","r":"","x":37,"img":"https://images.pokemontcg.io/base1/68.png","s":"Base Set"},{"id":"base1-12","n":"Ninetales","l":32,"hp":80,"t":["Fire"],"a":[{"n":"Lure","d":"","c":["Colorless","Colorless"]},{"n":"Fire Blast","d":"80","c":["Fire","Fire","Fire","Fire"]}],"w":"Water","r":"","x":38,"img":"https://images.pokemontcg.io/base1/12.png","s":"Base Set"},{"id":"base2-54","n":"Jigglypuff","l":14,"hp":60,"t":["Colorless"],"a":[{"n":"Lullaby","d":"","c":["Colorless"]},{"n":"Pound","d":"20","c":["Colorless","Colorless"]}],"w":"Fighting","r":"Psychic","x":39,"img":"https://images.pokemontcg.io/base2/54.png","s":"Jungle"},{"id":"base2-16","n":"Wigglytuff","l":36,"hp":80,"t":["Colorless"],"a":[{"n":"Lullaby","d":"","c":["Colorless"]},{"n":"Do the Wave","d":"10+","c":["Colorless","Colorless","Colorless"]}],"w":"Fighting","r":"Psychic","x":40,"img":"https://images.pokemontcg.io/base2/16.png","s":"Jungle"},{"id":"base3-57","n":"Zubat","l":10,"hp":40,"t":["Grass"],"a":[{"n":"Supersonic","d":"","c":["Colorless","Colorless"]},{"n":"Leech Life","d":"10","c":["Grass","Colorless"]}],"w":"Psychic","r":"Fighting","x":41,"img":"https://images.pokemontcg.io/base3/57.png","s":"Fossil"},{"id":"base3-34","n":"Golbat","l":29,"hp":60,"t":["Grass"],"a":[{"n":"Wing Attack","d":"30","c":["Colorless","Colorless","Colorless"]},{"n":"Leech Life","d":"20","c":["Grass","Grass","Colorless"]}],"w":"Psychic","r":"Fighting","x":42,"img":"https://images.pokemontcg.io/base3/34.png","s":"Fossil"},{"id":"base2-58","n":"Oddish","l":8,"hp":50,"t":["Grass"],"a":[{"n":"Stun Spore","d":"10","c":["Grass"]},{"n":"Sprout","d":"","c":["Grass","Grass"]}],"w":"Fire","r":"","x":43,"img":"https://images.pokemontcg.io/base2/58.png","s":"Jungle"},{"id":"base2-37","n":"Gloom","l":35,"hp":60,"t":["Grass"],"a":[{"n":"Poisonpowder","d":"","c":["Grass"]},{"n":"Foul Odor","d":"20","c":["Grass","Grass"]}],"w":"Fire","r":"","x":44,"img":"https://images.pokemontcg.io/base2/37.png","s":"Jungle"},{"id":"base2-15","n":"Vileplume","l":35,"hp":80,"t":["Grass"],"a":[{"n":"Petal Dance","d":"40×","c":["Grass","Grass","Grass"]}],"w":"Fire","r":"","x":45,"img":"https://images.pokemontcg.io/base2/15.png","s":"Jungle"},{"id":"base2-59","n":"Paras","l":8,"hp":40,"t":["Grass"],"a":[{"n":"Scratch","d":"20","c":["Colorless","Colorless"]},{"n":"Spore","d":"","c":["Grass","Grass"]}],"w":"Fire","r":"","x":46,"img":"https://images.pokemontcg.io/base2/59.png","s":"Jungle"},{"id":"base2-41","n":"Parasect","l":28,"hp":60,"t":["Grass"],"a":[{"n":"Spore","d":"","c":["Grass","Grass"]},{"n":"Slash","d":"30","c":["Colorless","Colorless","Colorless"]}],"w":"Fire","r":"","x":47,"img":"https://images.pokemontcg.io/base2/41.png","s":"Jungle"},{"id":"base2-63","n":"Venonat","l":12,"hp":40,"t":["Grass"],"a":[{"n":"Stun Spore","d":"10","c":["Grass"]},{"n":"Leech Life","d":"10","c":["Grass","Colorless"]}],"w":"Fire","r":"","x":48,"img":"https://images.pokemontcg.io/base2/63.png","s":"Jungle"},{"id":"base2-13","n":"Venomoth","l":28,"hp":70,"t":["Grass"],"a":[{"n":"Venom Powder","d":"10","c":["Grass","Grass"]}],"w":"Fire","r":"Fighting","x":49,"img":"https://images.pokemontcg.io/base2/13.png","s":"Jungle"},{"id":"base1-47","n":"Diglett","l":8,"hp":30,"t":["Fighting"],"a":[{"n":"Dig","d":"10","c":["Fighting"]},{"n":"Mud Slap","d":"30","c":["Fighting","Fighting"]}],"w":"Grass","r":"Lightning","x":50,"img":"https://images.pokemontcg.io/base1/47.png","s":"Base Set"},{"id":"base1-19","n":"Dugtrio","l":36,"hp":70,"t":["Fighting"],"a":[{"n":"Slash","d":"40","c":["Fighting","Fighting","Colorless"]},{"n":"Earthquake","d":"70","c":["Fighting","Fighting","Fighting","Fighting"]}],"w":"Grass","r":"Lightning","x":51,"img":"https://images.pokemontcg.io/base1/19.png","s":"Base Set"},{"id":"base2-56","n":"Meowth","l":15,"hp":50,"t":["Colorless"],"a":[{"n":"Pay Day","d":"10","c":["Colorless","Colorless"]}],"w":"Fighting","r":"Psychic","x":52,"img":"https://images.pokemontcg.io/base2/56.png","s":"Jungle"},{"id":"base2-42","n":"Persian","l":25,"hp":70,"t":["Colorless"],"a":[{"n":"Scratch","d":"20","c":["Colorless","Colorless"]},{"n":"Pounce","d":"30","c":["Colorless","Colorless","Colorless"]}],"w":"Fighting","r":"Psychic","x":53,"img":"https://images.pokemontcg.io/base2/42.png","s":"Jungle"},{"id":"base3-53","n":"Psyduck","l":15,"hp":50,"t":["Water"],"a":[{"n":"Headache","d":"","c":["Psychic"]},{"n":"Fury Swipes","d":"10×","c":["Water"]}],"w":"Lightning","r":"","x":54,"img":"https://images.pokemontcg.io/base3/53.png","s":"Fossil"},{"id":"base3-35","n":"Golduck","l":27,"hp":70,"t":["Water"],"a":[{"n":"Psyshock","d":"10","c":["Psychic"]},{"n":"Hyper Beam","d":"20","c":["Water","Water","Colorless"]}],"w":"Lightning","r":"","x":55,"img":"https://images.pokemontcg.io/base3/35.png","s":"Fossil"},{"id":"base2-55","n":"Mankey","l":7,"hp":30,"t":["Fighting"],"a":[{"n":"Scratch","d":"10","c":["Colorless"]}],"w":"Psychic","r":"","x":56,"img":"https://images.pokemontcg.io/base2/55.png","s":"Jungle"},{"id":"base2-43","n":"Primeape","l":45,"hp":70,"t":["Fighting"],"a":[{"n":"Fury Swipes","d":"20×","c":["Fighting","Fighting"]},{"n":"Tantrum","d":"50","c":["Fighting","Fighting","Colorless"]}],"w":"Psychic","r":"","x":57,"img":"https://images.pokemontcg.io/base2/43.png","s":"Jungle"},{"id":"base1-28","n":"Growlithe","l":18,"hp":60,"t":["Fire"],"a":[{"n":"Flare","d":"20","c":["Fire","Colorless"]}],"w":"Water","r":"","x":58,"img":"https://images.pokemontcg.io/base1/28.png","s":"Base Set"},{"id":"base1-23","n":"Arcanine","l":45,"hp":100,"t":["Fire"],"a":[{"n":"Flamethrower","d":"50","c":["Fire","Fire","Colorless"]},{"n":"Take Down","d":"80","c":["Fire","Fire","Colorless","Colorless"]}],"w":"Water","r":"","x":59,"img":"https://images.pokemontcg.io/base1/23.png","s":"Base Set"},{"id":"base1-59","n":"Poliwag","l":13,"hp":40,"t":["Water"],"a":[{"n":"Water Gun","d":"10+","c":["Water"]}],"w":"Grass","r":"","x":60,"img":"https://images.pokemontcg.io/base1/59.png","s":"Base Set"},{"id":"base1-38","n":"Poliwhirl","l":28,"hp":60,"t":["Water"],"a":[{"n":"Amnesia","d":"","c":["Water","Water"]},{"n":"Doubleslap","d":"30×","c":["Water","Water","Colorless"]}],"w":"Grass","r":"","x":61,"img":"https://images.pokemontcg.io/base1/38.png","s":"Base Set"},{"id":"base1-13","n":"Poliwrath","l":48,"hp":90,"t":["Water"],"a":[{"n":"Water Gun","d":"30+","c":["Water","Water","Colorless"]},{"n":"Whirlpool","d":"40","c":["Water","Water","Colorless","Colorless"]}],"w":"Grass","r":"","x":62,"img":"https://images.pokemontcg.io/base1/13.png","s":"Base Set"},{"id":"base1-43","n":"Abra","l":10,"hp":30,"t":["Psychic"],"a":[{"n":"Psyshock","d":"10","c":["Psychic"]}],"w":"Psychic","r":"","x":63,"img":"https://images.pokemontcg.io/base1/43.png","s":"Base Set"},{"id":"base1-32","n":"Kadabra","l":38,"hp":60,"t":["Psychic"],"a":[{"n":"Recover","d":"","c":["Psychic","Psychic"]},{"n":"Super Psy","d":"50","c":["Psychic","Psychic","Colorless"]}],"w":"Psychic","r":"","x":64,"img":"https://images.pokemontcg.io/base1/32.png","s":"Base Set"},{"id":"base1-1","n":"Alakazam","l":42,"hp":80,"t":["Psychic"],"a":[{"n":"Confuse Ray","d":"30","c":["Psychic","Psychic","Psychic"]}],"w":"Psychic","r":"","x":65,"img":"https://images.pokemontcg.io/base1/1.png","s":"Base Set"},{"id":"base1-52","n":"Machop","l":20,"hp":50,"t":["Fighting"],"a":[{"n":"Low Kick","d":"20","c":["Fighting"]}],"w":"Psychic","r":"","x":66,"img":"https://images.pokemontcg.io/base1/52.png","s":"Base Set"},{"id":"base1-34","n":"Machoke","l":40,"hp":80,"t":["Fighting"],"a":[{"n":"Karate Chop","d":"50-","c":["Fighting","Fighting","Colorless"]},{"n":"Submission","d":"60","c":["Fighting","Fighting","Colorless","Colorless"]}],"w":"Psychic","r":"","x":67,"img":"https://images.pokemontcg.io/base1/34.png","s":"Base Set"},{"id":"base1-8","n":"Machamp","l":67,"hp":100,"t":["Fighting"],"a":[{"n":"Seismic Toss","d":"60","c":["Fighting","Fighting","Fighting","Colorless"]}],"w":"Psychic","r":"","x":68,"img":"https://images.pokemontcg.io/base1/8.png","s":"Base Set"},{"id":"base2-49","n":"Bellsprout","l":11,"hp":40,"t":["Grass"],"a":[{"n":"Vine Whip","d":"10","c":["Grass"]},{"n":"Call for Family","d":"","c":["Grass"]}],"w":"Fire","r":"","x":69,"img":"https://images.pokemontcg.io/base2/49.png","s":"Jungle"},{"id":"base2-48","n":"Weepinbell","l":28,"hp":70,"t":["Grass"],"a":[{"n":"Poisonpowder","d":"10","c":["Grass"]},{"n":"Razor Leaf","d":"30","c":["Grass","Grass"]}],"w":"Fire","r":"","x":70,"img":"https://images.pokemontcg.io/base2/48.png","s":"Jungle"},{"id":"base2-14","n":"Victreebel","l":42,"hp":80,"t":["Grass"],"a":[{"n":"Lure","d":"","c":["Grass"]},{"n":"Acid","d":"20","c":["Grass","Grass"]}],"w":"Fire","r":"","x":71,"img":"https://images.pokemontcg.io/base2/14.png","s":"Jungle"},{"id":"base3-56","n":"Tentacool","l":10,"hp":30,"t":["Water"],"a":[{"n":"Acid","d":"10","c":["Water"]}],"w":"Lightning","r":"","x":72,"img":"https://images.pokemontcg.io/base3/56.png","s":"Fossil"},{"id":"base3-44","n":"Tentacruel","l":21,"hp":60,"t":["Water"],"a":[{"n":"Supersonic","d":"","c":["Water"]},{"n":"Jellyfish Sting","d":"10","c":["Water","Water"]}],"w":"Lightning","r":"","x":73,"img":"https://images.pokemontcg.io/base3/44.png","s":"Fossil"},{"id":"base3-47","n":"Geodude","l":16,"hp":50,"t":["Fighting"],"a":[{"n":"Stone Barrage","d":"10×","c":["Fighting","Colorless"]}],"w":"Grass","r":"","x":74,"img":"https://images.pokemontcg.io/base3/47.png","s":"Fossil"},{"id":"base3-37","n":"Graveler","l":29,"hp":60,"t":["Fighting"],"a":[{"n":"Harden","d":"","c":["Fighting","Fighting"]},{"n":"Rock Throw","d":"40","c":["Fighting","Fighting","Colorless"]}],"w":"Grass","r":"","x":75,"img":"https://images.pokemontcg.io/base3/37.png","s":"Fossil"},{"id":"base3-36","n":"Golem","l":36,"hp":80,"t":["Fighting"],"a":[{"n":"Avalanche","d":"60","c":["Fighting","Fighting","Fighting","Colorless"]},{"n":"Selfdestruct","d":"100","c":["Fighting","Fighting","Fighting","Fighting"]}],"w":"Grass","r":"","x":76,"img":"https://images.pokemontcg.io/base3/36.png","s":"Fossil"},{"id":"base1-60","n":"Ponyta","l":10,"hp":40,"t":["Fire"],"a":[{"n":"Smash Kick","d":"20","c":["Colorless","Colorless"]},{"n":"Flame Tail","d":"30","c":["Fire","Fire"]}],"w":"Water","r":"","x":77,"img":"https://images.pokemontcg.io/base1/60.png","s":"Base Set"},{"id":"base2-44","n":"Rapidash","l":33,"hp":70,"t":["Fire"],"a":[{"n":"Stomp","d":"20+","c":["Colorless","Colorless"]},{"n":"Agility","d":"30","c":["Fire","Fire","Colorless"]}],"w":"Water","r":"","x":78,"img":"https://images.pokemontcg.io/base2/44.png","s":"Jungle"},{"id":"base3-55","n":"Slowpoke","l":18,"hp":50,"t":["Psychic"],"a":[{"n":"Spacing Out","d":"","c":["Colorless"]},{"n":"Scavenge","d":"","c":["Psychic","Psychic"]}],"w":"Psychic","r":"","x":79,"img":"https://images.pokemontcg.io/base3/55.png","s":"Fossil"},{"id":"base3-43","n":"Slowbro","l":26,"hp":60,"t":["Psychic"],"a":[{"n":"Psyshock","d":"20","c":["Psychic","Psychic"]}],"w":"Psychic","r":"","x":80,"img":"https://images.pokemontcg.io/base3/43.png","s":"Fossil"},{"id":"base1-53","n":"Magnemite","l":13,"hp":40,"t":["Lightning"],"a":[{"n":"Thunder Wave","d":"10","c":["Lightning"]},{"n":"Selfdestruct","d":"40","c":["Lightning","Colorless"]}],"w":"Fighting","r":"","x":81,"img":"https://images.pokemontcg.io/base1/53.png","s":"Base Set"},{"id":"base1-9","n":"Magneton","l":28,"hp":60,"t":["Lightning"],"a":[{"n":"Thunder Wave","d":"30","c":["Lightning","Lightning","Colorless"]},{"n":"Selfdestruct","d":"80","c":["Lightning","Lightning","Colorless","Colorless"]}],"w":"Fighting","r":"","x":82,"img":"https://images.pokemontcg.io/base1/9.png","s":"Base Set"},{"id":"base3-11","n":"Magneton","l":35,"hp":80,"t":["Lightning"],"a":[{"n":"Sonicboom","d":"20","c":["Lightning","Colorless"]},{"n":"Selfdestruct","d":"100","c":["Lightning","Lightning","Lightning","Lightning"]}],"w":"Fighting","r":"","x":82,"img":"https://images.pokemontcg.io/base3/11.png","s":"Fossil"},{"id":"base1-27","n":"Farfetch'd","l":20,"hp":50,"t":["Colorless"],"a":[{"n":"Leek Slap","d":"30","c":["Colorless"]},{"n":"Pot Smash","d":"30","c":["Colorless","Colorless","Colorless"]}],"w":"Lightning","r":"Fighting","x":83,"img":"https://images.pokemontcg.io/base1/27.png","s":"Base Set"},{"id":"base1-48","n":"Doduo","l":10,"hp":50,"t":["Colorless"],"a":[{"n":"Fury Attack","d":"10×","c":["Colorless"]}],"w":"Lightning","r":"Fighting","x":84,"img":"https://images.pokemontcg.io/base1/48.png","s":"Base Set"},{"id":"base2-34","n":"Dodrio","l":28,"hp":70,"t":["Colorless"],"a":[{"n":"Rage","d":"10+","c":["Colorless","Colorless","Colorless"]}],"w":"Lightning","r":"Fighting","x":85,"img":"https://images.pokemontcg.io/base2/34.png","s":"Jungle"},{"id":"base1-41","n":"Seel","l":12,"hp":60,"t":["Water"],"a":[{"n":"Headbutt","d":"10","c":["Water"]}],"w":"Lightning","r":"","x":86,"img":"https://images.pokemontcg.io/base1/41.png","s":"Base Set"},{"id":"base1-25","n":"Dewgong","l":42,"hp":80,"t":["Water"],"a":[{"n":"Aurora Beam","d":"50","c":["Water","Water","Colorless"]},{"n":"Ice Beam","d":"30","c":["Water","Water","Colorless","Colorless"]}],"w":"Lightning","r":"","x":87,"img":"https://images.pokemontcg.io/base1/25.png","s":"Base Set"},{"id":"base3-48","n":"Grimer","l":17,"hp":50,"t":["Grass"],"a":[{"n":"Nasty Goo","d":"10","c":["Colorless"]},{"n":"Minimize","d":"","c":["Grass"]}],"w":"Psychic","r":"","x":88,"img":"https://images.pokemontcg.io/base3/48.png","s":"Fossil"},{"id":"base3-13","n":"Muk","l":34,"hp":70,"t":["Grass"],"a":[{"n":"Sludge","d":"30","c":["Grass","Grass","Grass"]}],"w":"Psychic","r":"","x":89,"img":"https://images.pokemontcg.io/base3/13.png","s":"Fossil"},{"id":"base3-54","n":"Shellder","l":8,"hp":30,"t":["Water"],"a":[{"n":"Supersonic","d":"","c":["Water"]},{"n":"Hide in Shell","d":"","c":["Water"]}],"w":"Lightning","r":"","x":90,"img":"https://images.pokemontcg.io/base3/54.png","s":"Fossil"},{"id":"base3-32","n":"Cloyster","l":25,"hp":50,"t":["Water"],"a":[{"n":"Clamp","d":"30","c":["Water","Water"]},{"n":"Spike Cannon","d":"30×","c":["Water","Water"]}],"w":"Lightning","r":"","x":91,"img":"https://images.pokemontcg.io/base3/32.png","s":"Fossil"},{"id":"base1-50","n":"Gastly","l":8,"hp":30,"t":["Psychic"],"a":[{"n":"Sleeping Gas","d":"","c":["Psychic"]},{"n":"Destiny Bond","d":"","c":["Psychic","Colorless"]}],"w":"","r":"Fighting","x":92,"img":"https://images.pokemontcg.io/base1/50.png","s":"Base Set"},{"id":"base3-33","n":"Gastly","l":17,"hp":50,"t":["Psychic"],"a":[{"n":"Lick","d":"10","c":["Psychic"]},{"n":"Energy Conversion","d":"","c":["Psychic","Psychic"]}],"w":"","r":"Fighting","x":92,"img":"https://images.pokemontcg.io/base3/33.png","s":"Fossil"},{"id":"base3-6","n":"Haunter","l":17,"hp":50,"t":["Psychic"],"a":[{"n":"Nightmare","d":"10","c":["Psychic","Colorless"]}],"w":"","r":"Fighting","x":93,"img":"https://images.pokemontcg.io/base3/6.png","s":"Fossil"},{"id":"base1-29","n":"Haunter","l":22,"hp":60,"t":["Psychic"],"a":[{"n":"Hypnosis","d":"","c":["Psychic"]},{"n":"Dream Eater","d":"50","c":["Psychic","Psychic"]}],"w":"","r":"Fighting","x":93,"img":"https://images.pokemontcg.io/base1/29.png","s":"Base Set"},{"id":"base3-5","n":"Gengar","l":38,"hp":80,"t":["Psychic"],"a":[{"n":"Dark Mind","d":"30","c":["Psychic","Psychic","Psychic"]}],"w":"","r":"Fighting","x":94,"img":"https://images.pokemontcg.io/base3/5.png","s":"Fossil"},{"id":"base1-56","n":"Onix","l":12,"hp":90,"t":["Fighting"],"a":[{"n":"Rock Throw","d":"10","c":["Fighting"]},{"n":"Harden","d":"","c":["Fighting","Fighting"]}],"w":"Grass","r":"","x":95,"img":"https://images.pokemontcg.io/base1/56.png","s":"Base Set"},{"id":"base1-49","n":"Drowzee","l":10,"hp":50,"t":["Psychic"],"a":[{"n":"Pound","d":"10","c":["Colorless"]},{"n":"Confuse Ray","d":"10","c":["Psychic","Psychic"]}],"w":"Psychic","r":"","x":96,"img":"https://images.pokemontcg.io/base1/49.png","s":"Base Set"},{"id":"base3-8","n":"Hypno","l":36,"hp":90,"t":["Psychic"],"a":[{"n":"Prophecy","d":"","c":["Psychic"]},{"n":"Dark Mind","d":"30","c":["Psychic","Psychic","Psychic"]}],"w":"Psychic","r":"","x":97,"img":"https://images.pokemontcg.io/base3/8.png","s":"Fossil"},{"id":"base3-51","n":"Krabby","l":20,"hp":50,"t":["Water"],"a":[{"n":"Call for Family","d":"","c":["Water"]},{"n":"Irongrip","d":"20","c":["Water","Colorless"]}],"w":"Lightning","r":"","x":98,"img":"https://images.pokemontcg.io/base3/51.png","s":"Fossil"},{"id":"base3-38","n":"Kingler","l":27,"hp":60,"t":["Water"],"a":[{"n":"Flail","d":"10×","c":["Water"]},{"n":"Crabhammer","d":"40","c":["Water","Water","Colorless"]}],"w":"Lightning","r":"","x":99,"img":"https://images.pokemontcg.io/base3/38.png","s":"Fossil"},{"id":"base1-67","n":"Voltorb","l":10,"hp":40,"t":["Lightning"],"a":[{"n":"Tackle","d":"10","c":["Colorless"]}],"w":"Fighting","r":"","x":100,"img":"https://images.pokemontcg.io/base1/67.png","s":"Base Set"},{"id":"base1-21","n":"Electrode","l":40,"hp":80,"t":["Lightning"],"a":[{"n":"Electric Shock","d":"50","c":["Lightning","Lightning","Lightning"]}],"w":"Fighting","r":"","x":101,"img":"https://images.pokemontcg.io/base1/21.png","s":"Base Set"},{"id":"base2-2","n":"Electrode","l":42,"hp":90,"t":["Lightning"],"a":[{"n":"Tackle","d":"20","c":["Colorless","Colorless"]},{"n":"Chain Lightning","d":"20","c":["Lightning","Lightning","Lightning"]}],"w":"Fighting","r":"","x":101,"img":"https://images.pokemontcg.io/base2/2.png","s":"Jungle"},{"id":"base2-52","n":"Exeggcute","l":14,"hp":50,"t":["Grass"],"a":[{"n":"Hypnosis","d":"","c":["Psychic"]},{"n":"Leech Seed","d":"20","c":["Grass","Grass"]}],"w":"Fire","r":"","x":102,"img":"https://images.pokemontcg.io/base2/52.png","s":"Jungle"},{"id":"base2-35","n":"Exeggutor","l":35,"hp":80,"t":["Grass"],"a":[{"n":"Teleport","d":"","c":["Psychic"]},{"n":"Big Eggsplosion","d":"20×","c":["Colorless"]}],"w":"Fire","r":"","x":103,"img":"https://images.pokemontcg.io/base2/35.png","s":"Jungle"},{"id":"base2-50","n":"Cubone","l":13,"hp":40,"t":["Fighting"],"a":[{"n":"Snivel","d":"","c":["Colorless"]},{"n":"Rage","d":"10+","c":["Fighting","Fighting"]}],"w":"Grass","r":"Lightning","x":104,"img":"https://images.pokemontcg.io/base2/50.png","s":"Jungle"},{"id":"base2-39","n":"Marowak","l":26,"hp":60,"t":["Fighting"],"a":[{"n":"Bonemerang","d":"30×","c":["Fighting","Fighting"]},{"n":"Call for Friend","d":"","c":["Fighting","Fighting","Colorless"]}],"w":"Grass","r":"Lightning","x":105,"img":"https://images.pokemontcg.io/base2/39.png","s":"Jungle"},{"id":"base3-7","n":"Hitmonlee","l":30,"hp":60,"t":["Fighting"],"a":[{"n":"Stretch Kick","d":"","c":["Fighting","Fighting"]},{"n":"High Jump Kick","d":"50","c":["Fighting","Fighting","Fighting"]}],"w":"Psychic","r":"","x":106,"img":"https://images.pokemontcg.io/base3/7.png","s":"Fossil"},{"id":"base1-7","n":"Hitmonchan","l":33,"hp":70,"t":["Fighting"],"a":[{"n":"Jab","d":"20","c":["Fighting"]},{"n":"Special Punch","d":"40","c":["Fighting","Fighting","Colorless"]}],"w":"Psychic","r":"","x":107,"img":"https://images.pokemontcg.io/base1/7.png","s":"Base Set"},{"id":"base2-38","n":"Lickitung","l":10,"hp":90,"t":["Colorless"],"a":[{"n":"Tongue Wrap","d":"10","c":["Colorless"]},{"n":"Supersonic","d":"","c":["Colorless","Colorless"]}],"w":"Fighting","r":"Psychic","x":108,"img":"https://images.pokemontcg.io/base2/38.png","s":"Jungle"},{"id":"base1-51","n":"Koffing","l":13,"hp":50,"t":["Grass"],"a":[{"n":"Foul Gas","d":"10","c":["Grass","Grass"]}],"w":"Psychic","r":"","x":109,"img":"https://images.pokemontcg.io/base1/51.png","s":"Base Set"},{"id":"base3-45","n":"Weezing","l":27,"hp":60,"t":["Grass"],"a":[{"n":"Smog","d":"20","c":["Grass","Grass"]},{"n":"Selfdestruct","d":"60","c":["Grass","Grass","Colorless"]}],"w":"Psychic","r":"","x":110,"img":"https://images.pokemontcg.io/base3/45.png","s":"Fossil"},{"id":"base2-61","n":"Rhyhorn","l":18,"hp":70,"t":["Fighting"],"a":[{"n":"Leer","d":"","c":["Colorless"]},{"n":"Horn Attack","d":"30","c":["Fighting","Colorless","Colorless"]}],"w":"Grass","r":"Lightning","x":111,"img":"https://images.pokemontcg.io/base2/61.png","s":"Jungle"},{"id":"base2-45","n":"Rhydon","l":48,"hp":100,"t":["Fighting"],"a":[{"n":"Horn Attack","d":"30","c":["Fighting","Colorless","Colorless"]},{"n":"Ram","d":"50","c":["Fighting","Fighting","Fighting","Fighting"]}],"w":"Grass","r":"Lightning","x":112,"img":"https://images.pokemontcg.io/base2/45.png","s":"Jungle"},{"id":"base1-3","n":"Chansey","l":55,"hp":120,"t":["Colorless"],"a":[{"n":"Scrunch","d":"","c":["Colorless","Colorless"]},{"n":"Double-edge","d":"80","c":["Colorless","Colorless","Colorless","Colorless"]}],"w":"Fighting","r":"Psychic","x":113,"img":"https://images.pokemontcg.io/base1/3.png","s":"Base Set"},{"id":"base1-66","n":"Tangela","l":8,"hp":50,"t":["Grass"],"a":[{"n":"Bind","d":"20","c":["Grass","Colorless"]},{"n":"Poisonpowder","d":"20","c":["Grass","Grass","Grass"]}],"w":"Fire","r":"","x":114,"img":"https://images.pokemontcg.io/base1/66.png","s":"Base Set"},{"id":"base2-5","n":"Kangaskhan","l":40,"hp":90,"t":["Colorless"],"a":[{"n":"Fetch","d":"","c":["Colorless"]},{"n":"Comet Punch","d":"20×","c":["Colorless","Colorless","Colorless","Colorless"]}],"w":"Fighting","r":"Psychic","x":115,"img":"https://images.pokemontcg.io/base2/5.png","s":"Jungle"},{"id":"base3-49","n":"Horsea","l":19,"hp":40,"t":["Water"],"a":[{"n":"Smokescreen","d":"10","c":["Water"]}],"w":"Lightning","r":"","x":116,"img":"https://images.pokemontcg.io/base3/49.png","s":"Fossil"},{"id":"base3-42","n":"Seadra","l":23,"hp":60,"t":["Water"],"a":[{"n":"Water Gun","d":"20+","c":["Water","Colorless"]},{"n":"Agility","d":"20","c":["Water","Colorless","Colorless"]}],"w":"Lightning","r":"","x":117,"img":"https://images.pokemontcg.io/base3/42.png","s":"Fossil"},{"id":"base2-53","n":"Goldeen","l":12,"hp":40,"t":["Water"],"a":[{"n":"Horn Attack","d":"10","c":["Water"]}],"w":"Lightning","r":"","x":118,"img":"https://images.pokemontcg.io/base2/53.png","s":"Jungle"},{"id":"base2-46","n":"Seaking","l":28,"hp":70,"t":["Water"],"a":[{"n":"Horn Attack","d":"10","c":["Water"]},{"n":"Waterfall","d":"30","c":["Water","Colorless"]}],"w":"Lightning","r":"","x":119,"img":"https://images.pokemontcg.io/base2/46.png","s":"Jungle"},{"id":"base1-65","n":"Staryu","l":15,"hp":40,"t":["Water"],"a":[{"n":"Slap","d":"20","c":["Water"]}],"w":"Lightning","r":"","x":120,"img":"https://images.pokemontcg.io/base1/65.png","s":"Base Set"},{"id":"base1-64","n":"Starmie","l":28,"hp":60,"t":["Water"],"a":[{"n":"Recover","d":"","c":["Water","Water"]},{"n":"Star Freeze","d":"20","c":["Water","Colorless","Colorless"]}],"w":"Lightning","r":"","x":121,"img":"https://images.pokemontcg.io/base1/64.png","s":"Base Set"},{"id":"base2-6","n":"Mr. Mime","l":28,"hp":40,"t":["Psychic"],"a":[{"n":"Meditate","d":"10+","c":["Psychic","Colorless"]}],"w":"Psychic","r":"","x":122,"img":"https://images.pokemontcg.io/base2/6.png","s":"Jungle"},{"id":"base2-10","n":"Scyther","l":25,"hp":70,"t":["Grass"],"a":[{"n":"Swords Dance","d":"","c":["Grass"]},{"n":"Slash","d":"30","c":["Colorless","Colorless","Colorless"]}],"w":"Fire","r":"Fighting","x":123,"img":"https://images.pokemontcg.io/base2/10.png","s":"Jungle"},{"id":"base1-31","n":"Jynx","l":23,"hp":70,"t":["Psychic"],"a":[{"n":"Doubleslap","d":"10×","c":["Psychic"]},{"n":"Meditate","d":"20+","c":["Psychic","Psychic","Colorless"]}],"w":"Psychic","r":"","x":124,"img":"https://images.pokemontcg.io/base1/31.png","s":"Base Set"},{"id":"base1-20","n":"Electabuzz","l":35,"hp":70,"t":["Lightning"],"a":[{"n":"Thundershock","d":"10","c":["Lightning"]},{"n":"Thunderpunch","d":"30+","c":["Lightning","Colorless"]}],"w":"Fighting","r":"","x":125,"img":"https://images.pokemontcg.io/base1/20.png","s":"Base Set"},{"id":"base1-36","n":"Magmar","l":24,"hp":50,"t":["Fire"],"a":[{"n":"Fire Punch","d":"30","c":["Fire","Fire"]},{"n":"Flamethrower","d":"50","c":["Fire","Fire","Colorless"]}],"w":"Water","r":"","x":126,"img":"https://images.pokemontcg.io/base1/36.png","s":"Base Set"},{"id":"base3-39","n":"Magmar","l":31,"hp":70,"t":["Fire"],"a":[{"n":"Smokescreen","d":"10","c":["Fire"]},{"n":"Smog","d":"20","c":["Fire","Fire"]}],"w":"Water","r":"","x":126,"img":"https://images.pokemontcg.io/base3/39.png","s":"Fossil"},{"id":"base2-9","n":"Pinsir","l":24,"hp":60,"t":["Grass"],"a":[{"n":"Irongrip","d":"20","c":["Grass","Grass"]},{"n":"Guillotine","d":"50","c":["Grass","Grass","Colorless","Colorless"]}],"w":"Fire","r":"","x":127,"img":"https://images.pokemontcg.io/base2/9.png","s":"Jungle"},{"id":"base2-47","n":"Tauros","l":24,"hp":60,"t":["Colorless"],"a":[{"n":"Stomp","d":"20+","c":["Colorless","Colorless"]},{"n":"Rampage","d":"20+","c":["Colorless","Colorless","Colorless"]}],"w":"Fighting","r":"Psychic","x":128,"img":"https://images.pokemontcg.io/base2/47.png","s":"Jungle"},{"id":"base1-35","n":"Magikarp","l":8,"hp":30,"t":["Water"],"a":[{"n":"Tackle","d":"10","c":["Colorless"]},{"n":"Flail","d":"10×","c":["Water"]}],"w":"Lightning","r":"","x":129,"img":"https://images.pokemontcg.io/base1/35.png","s":"Base Set"},{"id":"base1-6","n":"Gyarados","l":41,"hp":100,"t":["Water"],"a":[{"n":"Dragon Rage","d":"50","c":["Water","Water","Water"]},{"n":"Bubblebeam","d":"40","c":["Water","Water","Water","Water"]}],"w":"Grass","r":"Fighting","x":130,"img":"https://images.pokemontcg.io/base1/6.png","s":"Base Set"},{"id":"base3-10","n":"Lapras","l":12,"hp":80,"t":["Water"],"a":[{"n":"Water Gun","d":"10+","c":["Water"]},{"n":"Confuse Ray","d":"10","c":["Water","Water"]}],"w":"Lightning","r":"","x":131,"img":"https://images.pokemontcg.io/base3/10.png","s":"Fossil"},{"id":"base3-25","n":"Lapras","l":31,"hp":80,"t":["Water"],"a":[{"n":"Water Gun","d":"10+","c":["Water"]},{"n":"Confuse Ray","d":"10","c":["Water","Water"]}],"w":"Lightning","r":"","x":131,"img":"https://images.pokemontcg.io/base3/25.png","s":"Fossil"},{"id":"base3-3","n":"Ditto","l":20,"hp":50,"t":["Colorless"],"a":[],"w":"Fighting","r":"Psychic","x":132,"img":"https://images.pokemontcg.io/base3/3.png","s":"Fossil"},{"id":"base2-51","n":"Eevee","l":12,"hp":50,"t":["Colorless"],"a":[{"n":"Tail Wag","d":"","c":["Colorless"]},{"n":"Quick Attack","d":"10+","c":["Colorless","Colorless"]}],"w":"Fighting","r":"Psychic","x":133,"img":"https://images.pokemontcg.io/base2/51.png","s":"Jungle"},{"id":"base2-12","n":"Vaporeon","l":42,"hp":80,"t":["Water"],"a":[{"n":"Quick Attack","d":"10+","c":["Colorless","Colorless"]},{"n":"Water Gun","d":"30+","c":["Water","Water","Colorless"]}],"w":"Lightning","r":"","x":134,"img":"https://images.pokemontcg.io/base2/12.png","s":"Jungle"},{"id":"base2-4","n":"Jolteon","l":29,"hp":70,"t":["Lightning"],"a":[{"n":"Quick Attack","d":"10+","c":["Colorless","Colorless"]},{"n":"Pin Missile","d":"20×","c":["Lightning","Lightning","Colorless"]}],"w":"Fighting","r":"","x":135,"img":"https://images.pokemontcg.io/base2/4.png","s":"Jungle"},{"id":"base2-3","n":"Flareon","l":28,"hp":70,"t":["Fire"],"a":[{"n":"Quick Attack","d":"10+","c":["Colorless","Colorless"]},{"n":"Flamethrower","d":"60","c":["Fire","Fire","Colorless","Colorless"]}],"w":"Water","r":"","x":136,"img":"https://images.pokemontcg.io/base2/3.png","s":"Jungle"},{"id":"base1-39","n":"Porygon","l":12,"hp":30,"t":["Colorless"],"a":[{"n":"Conversion 1","d":"","c":["Colorless"]},{"n":"Conversion 2","d":"","c":["Colorless","Colorless"]}],"w":"Fighting","r":"Psychic","x":137,"img":"https://images.pokemontcg.io/base1/39.png","s":"Base Set"},{"id":"base3-52","n":"Omanyte","l":19,"hp":40,"t":["Water"],"a":[{"n":"Water Gun","d":"10+","c":["Water"]}],"w":"Grass","r":"","x":138,"img":"https://images.pokemontcg.io/base3/52.png","s":"Fossil"},{"id":"base3-40","n":"Omastar","l":32,"hp":70,"t":["Water"],"a":[{"n":"Water Gun","d":"20+","c":["Water","Colorless"]},{"n":"Spike Cannon","d":"30×","c":["Water","Water"]}],"w":"Grass","r":"","x":139,"img":"https://images.pokemontcg.io/base3/40.png","s":"Fossil"},{"id":"base3-50","n":"Kabuto","l":9,"hp":30,"t":["Fighting"],"a":[{"n":"Scratch","d":"10","c":["Colorless"]}],"w":"Grass","r":"","x":140,"img":"https://images.pokemontcg.io/base3/50.png","s":"Fossil"},{"id":"base3-9","n":"Kabutops","l":30,"hp":60,"t":["Fighting"],"a":[{"n":"Sharp Sickle","d":"30","c":["Fighting","Fighting"]},{"n":"Absorb","d":"40","c":["Fighting","Fighting","Fighting","Fighting"]}],"w":"Grass","r":"","x":141,"img":"https://images.pokemontcg.io/base3/9.png","s":"Fossil"},{"id":"base3-1","n":"Aerodactyl","l":28,"hp":60,"t":["Fighting"],"a":[{"n":"Wing Attack","d":"30","c":["Colorless","Colorless","Colorless"]}],"w":"Grass","r":"Fighting","x":142,"img":"https://images.pokemontcg.io/base3/1.png","s":"Fossil"},{"id":"base2-11","n":"Snorlax","l":20,"hp":90,"t":["Colorless"],"a":[{"n":"Body Slam","d":"30","c":["Colorless","Colorless","Colorless","Colorless"]}],"w":"Fighting","r":"Psychic","x":143,"img":"https://images.pokemontcg.io/base2/11.png","s":"Jungle"},{"id":"base3-2","n":"Articuno","l":35,"hp":70,"t":["Water"],"a":[{"n":"Freeze Dry","d":"30","c":["Water","Water","Water"]},{"n":"Blizzard","d":"50","c":["Water","Water","Water","Water"]}],"w":"","r":"Fighting","x":144,"img":"https://images.pokemontcg.io/base3/2.png","s":"Fossil"},{"id":"base3-15","n":"Zapdos","l":40,"hp":80,"t":["Lightning"],"a":[{"n":"Thunderstorm","d":"40","c":["Lightning","Lightning","Lightning","Lightning"]}],"w":"","r":"Fighting","x":145,"img":"https://images.pokemontcg.io/base3/15.png","s":"Fossil"},{"id":"base1-16","n":"Zapdos","l":64,"hp":90,"t":["Lightning"],"a":[{"n":"Thunder","d":"60","c":["Lightning","Lightning","Lightning","Colorless"]},{"n":"Thunderbolt","d":"100","c":["Lightning","Lightning","Lightning","Lightning"]}],"w":"","r":"Fighting","x":145,"img":"https://images.pokemontcg.io/base1/16.png","s":"Base Set"},{"id":"base3-12","n":"Moltres","l":35,"hp":70,"t":["Fire"],"a":[{"n":"Wildfire","d":"","c":["Fire"]},{"n":"Dive Bomb","d":"80","c":["Fire","Fire","Fire","Fire"]}],"w":"","r":"Fighting","x":146,"img":"https://images.pokemontcg.io/base3/12.png","s":"Fossil"},{"id":"base1-26","n":"Dratini","l":10,"hp":40,"t":["Colorless"],"a":[{"n":"Pound","d":"10","c":["Colorless"]}],"w":"","r":"Psychic","x":147,"img":"https://images.pokemontcg.io/base1/26.png","s":"Base Set"},{"id":"base1-18","n":"Dragonair","l":33,"hp":80,"t":["Colorless"],"a":[{"n":"Slam","d":"30×","c":["Colorless","Colorless","Colorless"]},{"n":"Hyper Beam","d":"20","c":["Colorless","Colorless","Colorless","Colorless"]}],"w":"","r":"Psychic","x":148,"img":"https://images.pokemontcg.io/base1/18.png","s":"Base Set"},{"id":"base3-4","n":"Dragonite","l":45,"hp":100,"t":["Colorless"],"a":[{"n":"Slam","d":"40×","c":["Colorless","Colorless","Colorless","Colorless"]}],"w":"","r":"Fighting","x":149,"img":"https://images.pokemontcg.io/base3/4.png","s":"Fossil"},{"id":"base1-10","n":"Mewtwo","l":53,"hp":60,"t":["Psychic"],"a":[{"n":"Psychic","d":"10+","c":["Psychic","Colorless"]},{"n":"Barrier","d":"","c":["Psychic","Psychic"]}],"w":"Psychic","r":"","x":150,"img":"https://images.pokemontcg.io/base1/10.png","s":"Base Set"}];
+
+const ART = x => 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/' + x + '.png';
+
+const TYPES = {
+  Fire:      {nl:'Vuur',      emo:'🔥', col:'#ff7b35', pal:['#ffd23e','#ff8a2a','#ff4b1f','#ffefad'], shape:'flame'},
+  Water:     {nl:'Water',     emo:'💧', col:'#3fa9ff', pal:['#9fdcff','#3fa9ff','#1c6dd8','#e3f6ff'], shape:'drop'},
+  Lightning: {nl:'Elektrisch',emo:'⚡', col:'#ffd400', pal:['#fff59a','#ffd400','#ffaa00','#ffffff'], shape:'bolt'},
+  Grass:     {nl:'Plant',     emo:'🍃', col:'#4cc94c', pal:['#a8f28a','#4cc94c','#1f9e4f','#e0ffd6'], shape:'leaf'},
+  Psychic:   {nl:'Psychisch', emo:'🌀', col:'#c06cff', pal:['#e7c6ff','#c06cff','#8a3cff','#ffffff'], shape:'ring'},
+  Fighting:  {nl:'Vecht',     emo:'👊', col:'#e0873f', pal:['#ffc98a','#e0873f','#a35019','#ffe9cf'], shape:'shard'},
+  Colorless: {nl:'Normaal',   emo:'⭐', col:'#e8e8f4', pal:['#ffffff','#e8e8f4','#b9b9d9','#fffbe0'], shape:'star'}
+};
+const T = t => TYPES[t] || TYPES.Colorless;
+
+/* ============ HELPERS ============ */
+const $ = s => document.querySelector(s);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const rnd = (a,b) => a + Math.random()*(b-a);
+const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* ============ STERREN-ACHTERGROND ============ */
+(function(){
+  const c = $('#stars'), x = c.getContext('2d');
+  let stars = [];
+  function size(){
+    c.width = innerWidth; c.height = innerHeight;
+    stars = Array.from({length:70},()=>({x:Math.random()*c.width,y:Math.random()*c.height*0.8,r:Math.random()*1.6+0.4,p:Math.random()*Math.PI*2,s:rnd(0.4,1.4)}));
+  }
+  size(); addEventListener('resize', size);
+  (function loop(t){
+    x.clearRect(0,0,c.width,c.height);
+    for(const s of stars){
+      const a = 0.35 + 0.5*Math.abs(Math.sin(t/900*s + s.p));
+      x.globalAlpha = a; x.fillStyle = '#ffffff';
+      x.beginPath(); x.arc(s.x,s.y,s.r,0,7); x.fill();
+    }
+    x.globalAlpha = 1;
+    requestAnimationFrame(loop);
+  })(0);
+})();
+
+/* ============ GELUID ============ */
+let AC = null, muted = false;
+function ac(){ if(!AC){ try{ AC = new (window.AudioContext||window.webkitAudioContext)(); }catch(e){} } return AC; }
+function tone(f, dur, type, vol, slide){
+  const a = ac(); if(!a || muted) return;
+  const o = a.createOscillator(), g = a.createGain();
+  o.type = type||'square'; o.frequency.setValueAtTime(f, a.currentTime);
+  if(slide) o.frequency.exponentialRampToValueAtTime(Math.max(30,f+slide), a.currentTime+dur);
+  g.gain.setValueAtTime(vol||0.12, a.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.001, a.currentTime+dur);
+  o.connect(g).connect(a.destination); o.start(); o.stop(a.currentTime+dur+0.02);
+}
+function whoosh(dur){
+  const a = ac(); if(!a || muted) return;
+  const len = a.sampleRate*dur, buf = a.createBuffer(1,len,a.sampleRate), d = buf.getChannelData(0);
+  for(let i=0;i<len;i++) d[i] = (Math.random()*2-1)*(1-i/len);
+  const src = a.createBufferSource(); src.buffer = buf;
+  const f = a.createBiquadFilter(); f.type='bandpass';
+  f.frequency.setValueAtTime(400,a.currentTime);
+  f.frequency.exponentialRampToValueAtTime(2600,a.currentTime+dur);
+  const g = a.createGain(); g.gain.value = 0.35;
+  src.connect(f).connect(g).connect(a.destination); src.start();
+}
+const sfx = {
+  tap(){ tone(660,0.07,'square',0.08); },
+  whoosh(){ whoosh(0.4); },
+  hit(){ tone(160,0.18,'square',0.2,-110); tone(90,0.22,'sawtooth',0.16,-60); },
+  coin(){ tone(1200,0.09,'triangle',0.12); setTimeout(()=>tone(1600,0.12,'triangle',0.12),90); },
+  weak(){ tone(300,0.1,'sawtooth',0.14,300); },
+  ko(){ tone(300,0.5,'sawtooth',0.18,-260); },
+  start(){ [392,523,659,784].forEach((f,i)=>setTimeout(()=>tone(f,0.16,'square',0.12),i*110)); },
+  win(){ [523,659,784,1046,784,1046].forEach((f,i)=>setTimeout(()=>tone(f,0.2,'square',0.13),i*140)); }
+};
+function say(txt){
+  if(muted || !('speechSynthesis' in window)) return;
+  try{
+    const u = new SpeechSynthesisUtterance(txt);
+    u.lang = 'nl-NL'; u.rate = 1.0; u.pitch = 1.15;
+    speechSynthesis.cancel();
+    speechSynthesis.speak(u);
+  }catch(e){}
+}
+$('#btn-mute').addEventListener('click', ()=>{
+  muted = !muted;
+  if(muted && 'speechSynthesis' in window) try{ speechSynthesis.cancel(); }catch(e){}
+  $('#btn-mute').textContent = muted ? '🔇' : '🔊';
+});
+
+/* ============ PARTIKEL-ENGINE ============ */
+const FX = { parts:[], emitters:[], bolts:[], arcs:[], confetti:false };
+const fxc = $('#fx'), fx = fxc.getContext('2d');
+function fxSize(){ const d = Math.min(devicePixelRatio||1, 2);
+  fxc.width = innerWidth*d; fxc.height = innerHeight*d; fx.setTransform(d,0,0,d,0,0); }
+fxSize(); addEventListener('resize', fxSize);
+
+function spawn(x,y,type,opts){
+  const tp = T(type), o = opts||{};
+  FX.parts.push({
+    x, y,
+    vx: o.vx!==undefined ? o.vx : rnd(-2.4,2.4),
+    vy: o.vy!==undefined ? o.vy : rnd(-3,1),
+    g:  o.g!==undefined ? o.g : (tp.shape==='drop'?0.22:tp.shape==='flame'?-0.07:tp.shape==='leaf'?0.05:0.1),
+    r:  o.r || rnd(3,8),
+    life:0, max: o.max || rnd(30,55),
+    rot: rnd(0,6.3), vr: rnd(-0.2,0.2),
+    col: tp.pal[Math.floor(Math.random()*tp.pal.length)],
+    shape: tp.shape
+  });
+}
+function burst(x,y,type,n){ for(let i=0;i<(n||30);i++){ const a=rnd(0,6.3), sp=rnd(1.5,6); spawn(x,y,type,{vx:Math.cos(a)*sp, vy:Math.sin(a)*sp - 1}); } }
+function converge(x,y,type,n){
+  for(let i=0;i<(n||28);i++){
+    const a = rnd(0,6.3), r = rnd(60,130);
+    const px = x+Math.cos(a)*r, py = y+Math.sin(a)*r;
+    const fr = rnd(24,40);
+    FX.parts.push({x:px,y:py,vx:(x-px)/fr,vy:(y-py)/fr,g:0,r:rnd(3,6),life:0,max:fr,
+      rot:rnd(0,6.3),vr:0.12,col:T(type).pal[Math.floor(Math.random()*4)],shape:T(type).shape});
+  }
+}
+function stream(x1,y1,x2,y2,type,dur){ FX.emitters.push({x1,y1,x2,y2,type,t:0,dur:dur||26}); }
+function orb(x1,y1,x2,y2,type,dur){ FX.emitters.push({x1,y1,x2,y2,type,t:0,dur:dur||50,kind:'orb'}); }
+function impactFX(x,y,type){
+  const tp = T(type);
+  for(let k=0;k<3;k++) FX.parts.push({kind:'wave',x,y,r:10+k*8,life:0,max:30+k*7,col:tp.pal[k%4],lw:6-k,grow:5+k*1.4,shape:'w'});
+  burst(x,y,type,55);
+  if(tp.shape==='bolt'){
+    FX.bolts.push({x,y,t:0,max:16});
+    FX.bolts.push({x:x+rnd(-46,46), y, t:0, max:12});
+  } else if(tp.shape==='flame'){
+    for(let i=0;i<26;i++) spawn(x+rnd(-28,28), y+rnd(-6,6), type, {vx:rnd(-1,1), vy:rnd(-8.5,-3), g:0.1, r:rnd(4,10), max:rnd(30,50)});
+  } else if(tp.shape==='drop'){
+    for(let i=0;i<26;i++) spawn(x+rnd(-85,85), y-rnd(120,250), type, {vx:rnd(-0.5,0.5), vy:rnd(5,9), g:0.2, max:rnd(26,42)});
+    FX.parts.push({kind:'wave',x,y:y+28,r:6,life:0,max:26,col:tp.pal[0],lw:4,grow:6,shape:'w'});
+  } else if(tp.shape==='leaf'){
+    for(let i=0;i<20;i++) FX.parts.push({kind:'orbit',cx:x,cy:y,ang:rnd(0,6.3),av:rnd(0.18,0.3),rad:rnd(8,26),drad:rnd(1.2,2.4),
+      x,y,life:0,max:rnd(34,52),r:rnd(4,8),rot:rnd(0,6.3),vr:0,col:tp.pal[i%4],shape:'leaf'});
+  } else if(tp.shape==='ring'){
+    for(let k=0;k<4;k++) FX.parts.push({kind:'wave',x,y,r:6,life:k*3,max:42,col:tp.pal[k%4],lw:5,grow:7,shape:'w'});
+  } else if(tp.shape==='shard'){
+    for(let i=0;i<14;i++){ const a=rnd(0,6.3), sp=rnd(4,9); spawn(x,y,type,{vx:Math.cos(a)*sp, vy:Math.sin(a)*sp, r:rnd(8,14), max:rnd(24,40)}); }
+  } else {
+    for(let i=0;i<16;i++){ const a=rnd(0,6.3), sp=rnd(3,8); spawn(x,y,type,{vx:Math.cos(a)*sp, vy:Math.sin(a)*sp, r:rnd(6,12), max:rnd(30,46)}); }
+  }
+}
+function camZoom(x,y,s,ms){
+  const a = $('#arena');
+  a.style.transition = 'transform '+ms+'ms cubic-bezier(.3,.7,.3,1)';
+  a.style.transformOrigin = x+'px '+y+'px';
+  a.style.transform = 'scale('+s+')';
+}
+function camReset(ms){
+  const a = $('#arena');
+  a.style.transition = 'transform '+(ms||500)+'ms ease';
+  a.style.transform = 'scale(1)';
+}
+function travelFX(x1,y1,x2,y2,type){
+  const tp = T(type), sh = tp.shape;
+  if(sh==='flame'){
+    stream(x1,y1,x2,y2,type,30);
+    orb(x1,y1,x2,y2,type,46);
+    setTimeout(()=>orb(x1,y1,x2,y2,type,40), 170);
+    setTimeout(()=>orb(x1,y1,x2,y2,type,34), 340);
+    return 980;
+  }
+  if(sh==='drop'){
+    stream(x1,y1,x2,y2,type,26);
+    stream(x1,y1+16,x2,y2+10,type,30);
+    orb(x1,y1,x2,y2,type,48);
+    return 900;
+  }
+  if(sh==='bolt'){
+    FX.arcs.push({x1,y1,x2,y2,t:0,max:18});
+    FX.arcs.push({x1,y1,x2,y2,t:-5,max:16});
+    burst(x1,y1,type,14);
+    return 500;
+  }
+  if(sh==='leaf'){
+    const fr = 34;
+    for(let i=0;i<16;i++){
+      setTimeout(()=>{
+        const sp = rnd(0.85,1.2);
+        FX.parts.push({x:x1,y:y1,vx:(x2-x1)/fr*sp+rnd(-1,1),vy:(y2-y1)/fr*sp+rnd(-1.8,0.4),g:0.05,
+          r:rnd(5,9),life:0,max:fr+8,rot:rnd(0,6.3),vr:rnd(0.3,0.55),col:tp.pal[i%4],shape:'leaf'});
+      }, i*36);
+    }
+    return 950;
+  }
+  if(sh==='ring'){
+    for(let k=0;k<5;k++){
+      setTimeout(()=>{
+        const tt = k/4, mx = x1+(x2-x1)*tt, my = y1+(y2-y1)*tt - Math.sin(tt*Math.PI)*30;
+        FX.parts.push({kind:'wave',x:mx,y:my,r:8,life:0,max:24,col:tp.pal[k%4],lw:5,grow:5,shape:'w'});
+      }, k*140);
+    }
+    orb(x1,y1,x2,y2,type,44);
+    return 900;
+  }
+  orb(x1,y1,x2,y2,type,50);
+  stream(x1,y1,x2,y2,type,26);
+  return 880;
+}
+function confettiBurst(){
+  for(let i=0;i<110;i++){
+    FX.parts.push({x:rnd(0,innerWidth), y:rnd(-60,-5), vx:rnd(-1,1), vy:rnd(1.5,3.6), g:0.04,
+      r:rnd(4,8), life:0, max:rnd(130,220), rot:rnd(0,6.3), vr:rnd(-0.25,0.25),
+      col:['#ffd94d','#ff5d5d','#43d97b','#3fa9ff','#c06cff','#ffffff'][i%6], shape:'conf'});
+  }
+}
+function drawPart(p){
+  const a = 1 - p.life/p.max;
+  fx.globalCompositeOperation = p.shape==='conf' ? 'source-over' : 'lighter';
+  if(p.kind==='wave'){
+    fx.globalAlpha = Math.max(0, a*0.9);
+    fx.strokeStyle = p.col; fx.lineWidth = Math.max(1, p.lw*a);
+    fx.beginPath(); fx.arc(p.x, p.y, p.r, 0, 7); fx.stroke();
+    fx.globalAlpha = 1; fx.globalCompositeOperation = 'source-over';
+    return;
+  }
+  fx.globalAlpha = Math.max(0, a);
+  fx.fillStyle = p.col; fx.strokeStyle = p.col;
+  fx.save(); fx.translate(p.x, p.y); fx.rotate(p.rot);
+  switch(p.shape){
+    case 'flame': fx.beginPath(); fx.arc(0,0,p.r*a+1,0,7); fx.fill(); break;
+    case 'drop':  fx.beginPath(); fx.ellipse(0,0,p.r*0.6,p.r,0,0,7); fx.fill(); break;
+    case 'bolt':
+      fx.lineWidth = 2.5; fx.beginPath(); fx.moveTo(-p.r,-p.r);
+      fx.lineTo(0,-p.r*0.2); fx.lineTo(-p.r*0.4,p.r*0.1); fx.lineTo(p.r,p.r); fx.stroke(); break;
+    case 'leaf':  fx.beginPath(); fx.ellipse(0,0,p.r,p.r*0.45,0,0,7); fx.fill(); break;
+    case 'ring':  fx.lineWidth = 2.5; fx.beginPath(); fx.arc(0,0,p.r + p.life*0.7,0,7); fx.stroke(); break;
+    case 'shard': fx.beginPath(); fx.moveTo(0,-p.r); fx.lineTo(p.r*0.7,p.r); fx.lineTo(-p.r*0.7,p.r); fx.closePath(); fx.fill(); break;
+    case 'conf':  fx.fillRect(-p.r/2,-p.r/4,p.r,p.r/2); break;
+    default: { /* star */
+      fx.beginPath();
+      for(let i=0;i<8;i++){ const rr = i%2 ? p.r*0.4 : p.r; const an = i*Math.PI/4;
+        fx[i?'lineTo':'moveTo'](Math.cos(an)*rr, Math.sin(an)*rr); }
+      fx.closePath(); fx.fill();
+    }
+  }
+  fx.restore(); fx.globalAlpha = 1; fx.globalCompositeOperation = 'source-over';
+}
+(function fxLoop(){
+  fx.clearRect(0,0,innerWidth,innerHeight);
+  for(let i=FX.emitters.length-1;i>=0;i--){
+    const e = FX.emitters[i]; e.t++;
+    const t = e.t/e.dur, x = e.x1+(e.x2-e.x1)*t, y = e.y1+(e.y2-e.y1)*t - Math.sin(t*Math.PI)*44;
+    if(e.kind==='orb'){
+      for(let k=0;k<2;k++) spawn(x+rnd(-7,7), y+rnd(-7,7), e.type, {vx:rnd(-0.7,0.7), vy:rnd(-0.7,0.7), max:rnd(20,34), r:rnd(3,6)});
+      const tp = T(e.type);
+      fx.globalCompositeOperation = 'lighter';
+      fx.globalAlpha = 0.32; fx.fillStyle = tp.col;
+      fx.beginPath(); fx.arc(x, y, 26 + Math.sin(e.t/2)*5, 0, 7); fx.fill();
+      fx.globalAlpha = 0.95; fx.fillStyle = tp.pal[0];
+      fx.beginPath(); fx.arc(x, y, 13, 0, 7); fx.fill();
+      for(let s=0;s<3;s++){
+        const an = e.t*0.38 + s*2.09;
+        fx.globalAlpha = 0.85;
+        fx.beginPath(); fx.arc(x+Math.cos(an)*24, y+Math.sin(an)*10, 4.5, 0, 7); fx.fill();
+      }
+      fx.globalAlpha = 1; fx.globalCompositeOperation = 'source-over';
+    } else {
+      for(let k=0;k<3;k++) spawn(x+rnd(-8,8), y+rnd(-8,8), e.type, {vx:rnd(-1,1), vy:rnd(-1,1), max:rnd(16,30), r:rnd(3,7)});
+    }
+    if(e.t>=e.dur) FX.emitters.splice(i,1);
+  }
+  for(let i=FX.arcs.length-1;i>=0;i--){
+    const b = FX.arcs[i]; b.t++;
+    if(b.t<0) continue;
+    const a = 1 - b.t/b.max;
+    fx.globalCompositeOperation = 'lighter';
+    for(let pass=0; pass<2; pass++){
+      fx.globalAlpha = Math.max(0, a * (pass ? 0.95 : 0.35));
+      fx.strokeStyle = pass ? '#ffffff' : '#ffd400';
+      fx.lineWidth = pass ? 2.5 : 7;
+      fx.beginPath();
+      fx.moveTo(b.x1, b.y1);
+      const seg = 8;
+      for(let s=1; s<=seg; s++){
+        const tt = s/seg;
+        const mx = b.x1+(b.x2-b.x1)*tt, my = b.y1+(b.y2-b.y1)*tt;
+        if(s===seg) fx.lineTo(mx, my);
+        else fx.lineTo(mx+rnd(-20,20), my+rnd(-16,16));
+      }
+      fx.stroke();
+    }
+    fx.globalAlpha = 1; fx.globalCompositeOperation = 'source-over';
+    if(b.t>=b.max) FX.arcs.splice(i,1);
+  }
+  for(let i=FX.bolts.length-1;i>=0;i--){
+    const b = FX.bolts[i]; b.t++;
+    const a = 1 - b.t/b.max;
+    fx.globalCompositeOperation = 'lighter';
+    for(let pass=0; pass<2; pass++){
+      fx.globalAlpha = a * (pass ? 0.95 : 0.35);
+      fx.strokeStyle = pass ? '#ffffff' : '#ffd400';
+      fx.lineWidth = pass ? 2.5 : 8;
+      fx.beginPath();
+      let yy = 0, xx = b.x + rnd(-26, 26);
+      fx.moveTo(xx, yy);
+      while(yy < b.y){
+        yy = Math.min(b.y, yy + rnd(26, 54));
+        xx += rnd(-28, 28);
+        fx.lineTo(yy===b.y ? b.x : xx, yy);
+      }
+      fx.stroke();
+    }
+    fx.globalAlpha = 1; fx.globalCompositeOperation = 'source-over';
+    if(b.t>=b.max) FX.bolts.splice(i,1);
+  }
+  for(let i=FX.parts.length-1;i>=0;i--){
+    const p = FX.parts[i];
+    p.life++;
+    if(p.kind==='wave'){ p.r += p.grow; }
+    else if(p.kind==='orbit'){
+      p.ang += p.av; p.rad += p.drad; p.rot += 0.25;
+      p.x = p.cx + Math.cos(p.ang)*p.rad;
+      p.y = p.cy + Math.sin(p.ang)*p.rad*0.45 - p.life*0.8;
+    }
+    else {
+      p.x+=p.vx; p.y+=p.vy; p.vy+=p.g; p.rot+=p.vr;
+      if(p.shape==='conf') p.vx += Math.sin(p.life/9)*0.12;
+    }
+    if(p.life>=p.max || p.y>innerHeight+60) FX.parts.splice(i,1); else drawPart(p);
+  }
+  if(FX.confetti && Math.random()<0.05) confettiBurst();
+  requestAnimationFrame(fxLoop);
+})();
+
+/* ============ SCAN-SCHERM ============ */
+const sel = [null, null];        // gekozen kaarten
+let scanSlot = 0;                // welk vak wordt gevuld
+let ocrWorker = null;
+
+function renderSlot(i){
+  const el = $('#slot'+i), c = sel[i];
+  el.classList.toggle('filled', !!c);
+  if(c && c.__confirm){
+    el.innerHTML =
+      '<div style="width:100%">' +
+        '<div class="cardrow">' +
+          '<img class="cardimg" src="'+c.img+'" alt="">' +
+          '<div class="meta">' +
+            '<div class="nm">'+c.n+'</div>' +
+            '<div class="lv">LV.'+c.l+' &middot; '+c.hp+' HP</div>' +
+            '<div class="st">'+c.s+(c.__scan?' &middot; LV/HP van je kaart gelezen':'')+' &middot; Klopt dit?</div>' +
+            '<div class="btnrow">' +
+              '<button class="btn ok small" data-a="yes">Ja!</button>' +
+              '<button class="btn ghost small" data-a="list">Nee, kies zelf</button>' +
+            '</div>' +
+          '</div>' +
+        '</div>' +
+      '</div>';
+    el.querySelector('[data-a=yes]').onclick = ()=>{ sfx.tap(); delete c.__confirm; renderSlot(i); updateFight(); };
+    el.querySelector('[data-a=list]').onclick = ()=>{ sfx.tap(); sel[i]=null; renderSlot(i); updateFight(); openPicker(i,''); };
+  } else if(c){
+    el.innerHTML =
+      '<div style="width:100%">' +
+        '<div class="cardrow">' +
+          '<img class="cardimg" src="'+c.img+'" alt="">' +
+          '<div class="meta">' +
+            '<div class="nm">'+c.n+'</div>' +
+            '<div class="lv">LV.'+c.l+' &middot; '+c.hp+' HP</div>' +
+            '<div class="st">'+c.s+'</div>' +
+            '<div class="btnrow"><button class="btn ghost small" data-a="redo">Andere kaart</button></div>' +
+          '</div>' +
+        '</div>' +
+      '</div>';
+    el.querySelector('[data-a=redo]').onclick = ()=>{ sfx.tap(); sel[i]=null; renderSlot(i); updateFight(); };
+  } else {
+    el.innerHTML =
+      '<div style="width:100%;display:flex;flex-direction:column;align-items:center;">' +
+        '<button class="empty-btn" data-a="cam">' +
+          '<span class="cam">📷</span>' +
+          '<span>Scan kaart '+(i+1)+'</span>' +
+          '<small>Maak een foto van de kaart</small>' +
+        '</button>' +
+        '<div class="alt-row">' +
+          '<button class="linkish" data-a="gal">uit galerij</button>' +
+          '<button class="linkish" data-a="list">kies uit lijst</button>' +
+        '</div>' +
+      '</div>';
+    el.querySelector('[data-a=cam]').onclick  = ()=>{ sfx.tap(); scanSlot=i; const f=$('#file-cam'); f.value=''; f.click(); };
+    el.querySelector('[data-a=gal]').onclick  = ()=>{ sfx.tap(); scanSlot=i; const f=$('#file-gal'); f.value=''; f.click(); };
+    el.querySelector('[data-a=list]').onclick = ()=>{ sfx.tap(); openPicker(i,''); };
+  }
+}
+function slotScanning(i, txt){
+  $('#slot'+i).innerHTML =
+    '<div class="scanning"><div class="spinner"></div><div class="scan-txt">'+txt+'</div></div>';
+}
+function updateFight(){
+  $('#btn-fight').disabled = !(sel[0] && !sel[0].__confirm && sel[1] && !sel[1].__confirm);
+}
+
+$('#file-cam').addEventListener('change', e => handlePhoto(e.target.files[0]));
+$('#file-gal').addEventListener('change', e => handlePhoto(e.target.files[0]));
+
+async function handlePhoto(file){
+  if(!file) return;
+  const i = scanSlot;
+  slotScanning(i, 'Foto verwerken...');
+  try{
+    const canvas = await prepImage(file);
+    slotScanning(i, 'Kaart lezen...');
+    const text = await ocr(canvas, p => slotScanning(i, 'Kaart lezen... '+p+'%'));
+    const res = matchCard(text);
+    if(res.card){
+      const c = Object.assign({}, res.card, {__confirm:true});
+      if(res.level && res.level>0 && res.level<100 && res.level!==c.l){ c.l = res.level; c.__scan = true; }
+      if(res.hp && res.hp>=30 && res.hp<=250 && res.hp%10===0 && res.hp!==c.hp){ c.hp = res.hp; c.__scan = true; }
+      sel[i] = c;
+      sfx.coin();
+      renderSlot(i);
+    } else {
+      renderSlot(i);
+      openPicker(i, 'Niet zeker welke kaart dit is. Zoek hem hieronder op:');
+    }
+  }catch(err){
+    renderSlot(i);
+    openPicker(i, 'Scannen lukte niet (eerste keer is internet nodig). Kies de kaart uit de lijst:');
+  }
+  renderSlot(1-i);
+  updateFight();
+}
+
+function prepImage(file){
+  return new Promise((res, rej)=>{
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = ()=>{
+      const W = 1100, scale = W/img.width;
+      const cropSrc = img.height*0.45;
+      const H = Math.round(cropSrc*scale);
+      const c = document.createElement('canvas'); c.width = W; c.height = H;
+      const x = c.getContext('2d');
+      x.drawImage(img, 0,0,img.width,cropSrc, 0,0,W,H);
+      const id = x.getImageData(0,0,W,H), d = id.data;
+      for(let p=0;p<d.length;p+=4){
+        let v = d[p]*0.299 + d[p+1]*0.587 + d[p+2]*0.114;
+        v = (v-128)*1.35 + 128;
+        d[p]=d[p+1]=d[p+2] = v<0?0:v>255?255:v;
+      }
+      x.putImageData(id,0,0);
+      URL.revokeObjectURL(url);
+      res(c);
+    };
+    img.onerror = rej;
+    img.src = url;
+  });
+}
+
+function loadScript(src){
+  return new Promise((res, rej)=>{
+    const s = document.createElement('script');
+    s.src = src; s.onload = res; s.onerror = rej;
+    document.head.appendChild(s);
+  });
+}
+let ocrProgress = null;
+async function ocr(canvas, onProgress){
+  if(!window.Tesseract) await loadScript('https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js');
+  if(!ocrWorker){
+    ocrWorker = await Tesseract.createWorker('eng', 1, {
+      logger: m => { if(m.status==='recognizing text' && ocrProgress) ocrProgress(Math.round(m.progress*100)); }
+    });
+  }
+  ocrProgress = onProgress;
+  try{
+    const p = ocrWorker.recognize(canvas);
+    const timeout = new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout')), 45000));
+    const { data } = await Promise.race([p, timeout]);
+    return data.text || '';
+  } finally {
+    ocrProgress = null;
+  }
+}
+
+/* --- naam matchen --- */
+function norm(s){ return s.toLowerCase().replace(/[^a-z]/g,''); }
+function lev(a,b){
+  const m=a.length, n=b.length;
+  if(!m) return n; if(!n) return m;
+  let prev = Array.from({length:n+1},(_,j)=>j), cur = new Array(n+1);
+  for(let i=1;i<=m;i++){
+    cur[0]=i;
+    for(let j=1;j<=n;j++){
+      cur[j] = Math.min(prev[j]+1, cur[j-1]+1, prev[j-1] + (a[i-1]===b[j-1]?0:1));
+    }
+    [prev,cur]=[cur,prev];
+  }
+  return prev[n];
+}
+function matchCard(text){
+  const raw = text.split(/\s+/).filter(Boolean);
+  const words = raw.map(norm);
+  let level = null, hp = null, m;
+  if((m = text.match(/[l1|i][vy][.,]?\s*(\d{1,2})/i))) level = +m[1];
+  if((m = text.match(/(\d{2,3})\s*hp/i)) || (m = text.match(/hp\s*(\d{2,3})/i))) hp = +m[1];
+
+  const names = [...new Set(CARDS.map(c=>c.n))];
+  let best = null;
+  for(const name of names){
+    const nn = norm(name);
+    for(let i=0;i<words.length;i++){
+      if(!words[i]) continue;
+      for(let k=1;k<=2 && i+k<=words.length;k++){
+        const win = words.slice(i,i+k).join('');
+        if(!win || Math.abs(win.length-nn.length)>3) continue;
+        const d = lev(win, nn);
+        let score = 1 - d/Math.max(win.length, nn.length);
+        const prevW = words[i-1]||'';
+        if(prevW==='from' || prevW==='evolves' || prevW.indexOf('evolve')>=0) score -= 0.3;
+        if(!best || score>best.score) best = {name, score};
+      }
+    }
+  }
+  if(!best || best.score < 0.62) return {card:null, level, hp};
+  const cands = CARDS.filter(c=>c.n===best.name);
+  let card = cands[0];
+  if(cands.length>1){
+    if(level!=null) card = cands.reduce((a,b)=>Math.abs(b.l-level)<Math.abs(a.l-level)?b:a);
+    else if(hp!=null) card = cands.reduce((a,b)=>Math.abs(b.hp-hp)<Math.abs(a.hp-hp)?b:a);
+  }
+  return {card, level, hp};
+}
+
+/* --- handmatige kiezer --- */
+let pickerSlot = 0, pickerBuilt = false;
+function buildPicker(){
+  if(pickerBuilt) return; pickerBuilt = true;
+  const list = $('#pk-list');
+  const frag = document.createDocumentFragment();
+  for(const c of CARDS){
+    const d = document.createElement('div');
+    d.className = 'pk-item';
+    d.dataset.q = norm(c.n);
+    d.innerHTML = '<img loading="lazy" src="'+c.img+'" alt="">' +
+      '<div class="nm">'+c.n+'</div><div class="lv">LV.'+c.l+' &middot; '+c.s+'</div>';
+    d.onclick = ()=>{
+      sfx.tap();
+      sel[pickerSlot] = Object.assign({}, c);
+      $('#picker').classList.add('hidden');
+      renderSlot(pickerSlot); updateFight();
+    };
+    frag.appendChild(d);
+  }
+  list.appendChild(frag);
+  $('#pk-search').addEventListener('input', e=>{
+    const q = norm(e.target.value);
+    for(const it of list.children) it.style.display = (!q || it.dataset.q.indexOf(q)>=0) ? '' : 'none';
+  });
+  $('#pk-close').onclick = ()=>{ sfx.tap(); $('#picker').classList.add('hidden'); };
+}
+function openPicker(i, note){
+  buildPicker();
+  pickerSlot = i;
+  $('#pk-note').textContent = note || '';
+  $('#pk-search').value = '';
+  for(const it of $('#pk-list').children) it.style.display = '';
+  $('#picker').classList.remove('hidden');
+}
+
+/* ============ STRIJD ============ */
+let F = [];          // vechters
+let battleToken = 0;
+
+function fighterUI(i){
+  const root = $('#cb'+i);
+  return {
+    root,
+    sprite: root.querySelector('.sprite'),
+    aura:   root.querySelector('.aura'),
+    ring:   root.querySelector('.ring'),
+    stage:  root.querySelector('.stage'),
+    fill:   root.querySelector('.fill'),
+    nm:     root.querySelector('.n'),
+    lv:     root.querySelector('.lv'),
+    hpTxt:  root.querySelector('.hp-txt')
+  };
+}
+function setHP(f){
+  const pct = Math.max(0, f.hp/f.max*100);
+  f.ui.fill.style.width = pct+'%';
+  f.ui.fill.classList.toggle('mid', pct<=55 && pct>25);
+  f.ui.fill.classList.toggle('lo', pct<=25);
+  f.ui.hpTxt.textContent = Math.max(0,f.hp)+' / '+f.max+' HP';
+}
+function center(el){
+  const r = el.getBoundingClientRect();
+  return {x:r.left+r.width/2, y:r.top+r.height/2};
+}
+async function banner(html, ms){
+  const b = $('#banner');
+  b.innerHTML = html;
+  b.classList.add('show');
+  await sleep(ms||1300);
+  b.classList.remove('show');
+  await sleep(180);
+}
+function chipAt(el, txt, blue){
+  const c = center(el);
+  const d = document.createElement('div');
+  d.className = 'chip'+(blue?' blue':'');
+  d.textContent = txt;
+  d.style.left = 'calc('+(c.x+rnd(-26,26))+'px - 3em)';
+  d.style.top  = (c.y - 88 + rnd(-18,18))+'px';
+  $('#arena').appendChild(d);
+  setTimeout(()=>d.remove(), 1400);
+}
+function dmgAt(el, n){
+  const c = center(el);
+  const d = document.createElement('div');
+  d.className = 'dmg';
+  d.textContent = '-'+n;
+  d.style.left = (c.x - 30 + rnd(-14,14))+'px';
+  d.style.top  = (c.y - 60)+'px';
+  $('#arena').appendChild(d);
+  setTimeout(()=>d.remove(), 1200);
+}
+async function coinFlip(label){
+  const wrap = $('#coin-wrap'), coin = $('#coin'), lab = $('#coin-label');
+  lab.textContent = label;
+  wrap.style.display = 'flex';
+  coin.style.transition = 'none';
+  coin.style.transform = 'rotateY(0deg)';
+  void coin.offsetWidth;
+  const heads = Math.random() < 0.5;
+  sfx.coin();
+  await sleep(500);
+  coin.style.transition = 'transform 1.4s cubic-bezier(.25,.9,.3,1)';
+  coin.style.transform = 'rotateY(' + (2160 + (heads?0:180)) + 'deg)';
+  await sleep(1500);
+  lab.textContent = heads ? '⭐ Kop!' : '✖ Munt';
+  say(heads ? 'Kop!' : 'Munt');
+  if(heads) burst(innerWidth/2, innerHeight*0.47, 'Colorless', 24);
+  await sleep(1000);
+  wrap.style.display = 'none';
+  return heads;
+}
+function pickAttack(card){
+  const atts = (card.a && card.a.length) ? card.a : [{n:'Tackle', d:'10', c:['Colorless']}];
+  const weights = atts.map(a => (parseInt(a.d)||5) + 15);
+  let r = Math.random() * weights.reduce((s,w)=>s+w,0);
+  for(let i=0;i<atts.length;i++){ r -= weights[i]; if(r<=0) return atts[i]; }
+  return atts[atts.length-1];
+}
+function attDamageLabel(d){
+  if(!d) return '✨';
+  if(d.indexOf('×')>=0) return d.replace('×','') + ' ×🪙🪙';
+  if(d.indexOf('+')>=0) return d.replace('+','') + ' +🪙';
+  if(d==='?') return '❓';
+  return d;
+}
+function chooseAttack(A){
+  return new Promise(res=>{
+    const m = $('#attack-menu');
+    $('#am-img').src = A.ui.sprite.src;
+    $('#am-name').textContent = 'Kies een aanval voor '+A.card.n;
+    const list = $('#am-list'); list.innerHTML = '';
+    const atts = (A.card.a && A.card.a.length) ? A.card.a : [{n:'Tackle', d:'10', c:['Colorless']}];
+    for(const at of atts){
+      const b = document.createElement('button');
+      b.className = 'am-att';
+      const cost = (at.c||[]).map(t=>T(t).emo).join('');
+      b.innerHTML = '<span class="am-cost">'+(cost||'⭐')+'</span>' +
+                    '<span class="am-n">'+at.n+'</span>' +
+                    '<span class="am-d">'+attDamageLabel(at.d)+'</span>';
+      b.onclick = ()=>{ sfx.tap(); m.classList.add('hidden'); res(at); };
+      list.appendChild(b);
+    }
+    $('#am-dice').onclick = ()=>{ sfx.tap(); m.classList.add('hidden'); res(pickAttack(A.card)); };
+    say('Kies een aanval voor '+A.card.n+'!');
+    m.classList.remove('hidden');
+  });
+}
+async function resolveDamage(att, A, D){
+  const ds = att.d || '';
+  const base = parseInt(ds) || 0;
+  let dmg = base, note = '';
+  if(!ds){ dmg = 10; note = '✨ Speciale aanval!'; }
+  else if(ds.indexOf('×')>=0){
+    const h = (await coinFlip('🪙 Gooi 2 munten!')?1:0) + (await coinFlip('🪙 Nog een keer!')?1:0);
+    dmg = base * h;
+    note = h===0 ? '💨 Mis!' : '⭐ '+h+'x kop!';
+  }
+  else if(ds.indexOf('+')>=0){
+    const h = await coinFlip('🪙 Gooi een munt!');
+    dmg = base + (h?20:0);
+    if(h) note = '⭐ Extra hard!';
+  }
+  else if(ds.indexOf('-')>=0){
+    dmg = Math.max(10, base - (A.max - A.hp));
+  }
+  else if(ds==='?'){
+    dmg = (1 + Math.floor(Math.random()*5)) * 10;
+    note = 'Verrassing!';
+  }
+  let mult = '';
+  const atype = A.card.t[0];
+  if(dmg>0){
+    if(D.card.w && D.card.w===atype){ dmg *= 2; mult = 'weak'; }
+    else if(D.card.r && D.card.r===atype){ dmg = Math.max(0, dmg-30); mult = 'res'; }
+  }
+  let lvUp = false;
+  const ldiff = A.card.l - D.card.l;
+  if(dmg>0 && Math.abs(ldiff)>=5){
+    const lvF = Math.max(0.5, Math.min(2, 1 + ldiff/100));
+    dmg = Math.max(5, Math.round(dmg*lvF/5)*5);
+    if(lvF>=1.2) lvUp = true;
+  }
+  return {dmg, note, mult, lvUp};
+}
+
+async function startBattle(){
+  ac(); // audio activeren op gebruikersactie
+  const token = ++battleToken;
+  resetTopDuo();
+  $('#scr-scan').classList.add('hidden');
+  $('#victory').classList.add('hidden');
+  $('#scr-battle').classList.remove('hidden');
+
+  F = [0,1].map(i=>{
+    const card = sel[i];
+    const ui = fighterUI(i);
+    ui.nm.textContent = card.n;
+    ui.lv.textContent = 'LV.'+card.l;
+    ui.sprite.classList.remove('ko','dim','knock','hitflash');
+    ui.aura.classList.remove('on');
+    ui.sprite.style.opacity = 1;
+    ui.sprite.src = ART(card.x);
+    ui.sprite.onerror = ()=>{ ui.sprite.onerror=null; ui.sprite.src = card.img; };
+    const f = {card, ui, hp:card.hp, max:card.hp};
+    setHP(f);
+    return f;
+  });
+
+  sfx.start();
+  say(F[0].card.n+' tegen '+F[1].card.n+'. De strijd begint!');
+  await sleep(600); if(token!==battleToken) return;
+  await banner('<div class="brow"><img class="bimg" src="'+F[0].ui.sprite.src+'"><span class="bemo">⚔️</span><img class="bimg" src="'+F[1].ui.sprite.src+'"></div>'+
+               F[0].card.n+' VS '+F[1].card.n, 2200);
+  if(token!==battleToken) return;
+
+  const startDiff = F[0].card.l - F[1].card.l;
+  if(Math.abs(startDiff)>=20){
+    const S = F[startDiff>0 ? 0 : 1];
+    say(S.card.n+' is veel sterker!');
+    await banner('<div class="brow"><img class="bimg" src="'+S.ui.sprite.src+'"><span class="bemo">💪</span></div>'+
+                 S.card.n+' is veel sterker!', 1800);
+    if(token!==battleToken) return;
+  }
+
+  function chooseStarter(){
+    return new Promise(res=>{
+      const ov = $('#starter');
+      $('#st0 img').src = F[0].ui.sprite.src; $('#st0 span').textContent = F[0].card.n;
+      $('#st1 img').src = F[1].ui.sprite.src; $('#st1 span').textContent = F[1].card.n;
+      say('Wie mag beginnen? Kies maar!');
+      ov.classList.remove('hidden');
+      $('#st0').onclick = ()=>{ sfx.tap(); ov.classList.add('hidden'); res(0); };
+      $('#st1').onclick = ()=>{ sfx.tap(); ov.classList.add('hidden'); res(1); };
+      $('#st-coin').onclick = async ()=>{
+        sfx.tap(); ov.classList.add('hidden');
+        const h = await coinFlip('🪙 Wie mag beginnen?');
+        res(h ? 0 : 1);
+      };
+    });
+  }
+  let turn = await chooseStarter();
+  if(token!==battleToken) return;
+  say(F[turn].card.n+' mag eerst!');
+  await banner('<div class="brow"><img class="bimg" src="'+F[turn].ui.sprite.src+'"></div>'+F[turn].card.n+' mag eerst!', 1700);
+
+  while(token===battleToken){
+    const A = F[turn], D = F[1-turn];
+    const attackerType = A.card.t[0], tp = T(attackerType);
+
+    // 1. wie valt aan: aura aan, tegenstander dimt, speler kiest de aanval
+    A.ui.aura.style.setProperty('--aura', tp.col);
+    A.ui.aura.classList.add('on');
+    D.ui.sprite.classList.add('dim');
+    const att = await chooseAttack(A);
+    if(token!==battleToken) return;
+    say(A.card.n+' gebruikt '+att.n+'!');
+    await banner('<div class="brow"><img class="bimg" src="'+A.ui.sprite.src+'"><span class="bemo">'+tp.emo+'</span></div>'+
+                 A.card.n+' gebruikt <span style="color:var(--gold)">'+att.n+'</span>!', 2100);
+    if(token!==battleToken) return;
+
+    // 2. eventuele muntworpen
+    const {dmg, note, mult, lvUp} = await resolveDamage(att, A, D);
+    if(token!==battleToken) return;
+
+    // 3. opladen: camera zoomt in, grondring gloeit, energie stroomt toe
+    const ca = center(A.ui.sprite), cd = center(D.ui.sprite);
+    A.ui.ring.style.background = 'radial-gradient(ellipse at center, '+tp.col+'aa, transparent 70%)';
+    if(!REDUCED) camZoom(ca.x, ca.y, 1.13, 800);
+    converge(ca.x, ca.y, attackerType, 34);
+    tone(200, 0.7, 'sawtooth', 0.07, 500);
+    await sleep(REDUCED?250:1050);
+    if(token!==battleToken) return;
+
+    // 4. uitval: vechttype stormt er fysiek op af, andere types vuren hun eigen effect af
+    sfx.whoosh();
+    if(!REDUCED) camReset(420);
+    let wait;
+    if(tp.shape==='shard' && !REDUCED){
+      const dx = (cd.x-ca.x)*0.55, dy = (cd.y-ca.y)*0.55;
+      A.ui.sprite.style.transition = 'transform .32s cubic-bezier(.3,.6,.4,1)';
+      A.ui.sprite.style.transform = 'translate('+dx+'px,'+dy+'px) scale(1.15) rotate('+(turn===0?-10:10)+'deg)'+(turn===0?' scaleX(-1)':'');
+      wait = 420;
+    } else {
+      A.ui.sprite.style.transform = turn===0
+        ? 'translate(34px,-42px) scale(1.14) rotate(-7deg) scaleX(-1)'
+        : 'translate(-34px,42px) scale(1.14) rotate(7deg)';
+      wait = REDUCED ? 230 : travelFX(ca.x, ca.y, cd.x, cd.y, attackerType);
+      if(REDUCED) orb(ca.x, ca.y, cd.x, cd.y, attackerType, 12);
+    }
+    await sleep(wait);
+    A.ui.sprite.style.transform = '';
+    A.ui.sprite.style.transition = '';
+    if(token!==battleToken) return;
+
+    // 5. inslag
+    A.ui.aura.classList.remove('on');
+    A.ui.ring.style.background = '';
+    D.ui.sprite.classList.remove('dim');
+    if(dmg>0){
+      impactFX(cd.x, cd.y, attackerType);
+      sfx.hit();
+      if(!REDUCED){ camZoom(cd.x, cd.y, 1.18, 160); setTimeout(()=>camReset(650), 500); }
+      const fl = $('#flash');
+      fl.style.background = tp.pal[0]; fl.style.opacity = .55;
+      setTimeout(()=>{ fl.style.opacity = 0; setTimeout(()=>fl.style.background='#fff', 250); }, 140);
+      if(!REDUCED){ $('#scr-battle').classList.add('shake'); setTimeout(()=>$('#scr-battle').classList.remove('shake'), 460); }
+      D.ui.sprite.classList.add('hitflash'); setTimeout(()=>D.ui.sprite.classList.remove('hitflash'), 260);
+      if(!REDUCED){ D.ui.sprite.classList.add('knock'); setTimeout(()=>D.ui.sprite.classList.remove('knock'), 820); }
+      dmgAt(D.ui.sprite, dmg);
+    } else {
+      burst(cd.x, cd.y, attackerType, 14);
+      chipAt(D.ui.sprite, '💨 Mis!', true);
+    }
+    if(mult==='weak'){ sfx.weak(); chipAt(D.ui.sprite, '💥 Super effectief!'); say('Super effectief!'); }
+    if(mult==='res'){ chipAt(D.ui.sprite, '🛡️ Weerstand', true); }
+    if(lvUp && dmg>0){ chipAt(A.ui.sprite, '💪 Hoger level!', true); }
+    if(note && dmg>0){ chipAt(A.ui.sprite, note, true); }
+
+    D.hp -= dmg;
+    setHP(D);
+    await sleep(2100);
+    if(token!==battleToken) return;
+
+    if(D.hp<=0){
+      sfx.ko();
+      say(D.card.n+' is verslagen!');
+      if(!REDUCED) camReset(500);
+      D.ui.sprite.classList.add('ko');
+      await banner('<div class="brow"><span class="bemo">💫</span></div>'+D.card.n+' is verslagen!', 1900);
+      if(token!==battleToken) return;
+      return victory(A);
+    }
+    turn = 1-turn;
+    await sleep(700);
+  }
+}
+
+async function victory(W){
+  sfx.win();
+  say(W.card.n+' heeft gewonnen!');
+  FX.confetti = true;
+  confettiBurst(); confettiBurst();
+  $('#vc-img').src = W.ui.sprite.src;
+  $('#vc-title').textContent = W.card.n.toUpperCase() + ' WINT!';
+  $('#vc-sub').textContent = 'LV.'+W.card.l+' \u00b7 nog '+Math.max(0,W.hp)+' HP over';
+  $('#victory').classList.remove('hidden');
+}
+$('#btn-rematch').onclick = ()=>{
+  sfx.tap();
+  FX.confetti = false; FX.parts.length = 0;
+  startBattle();
+};
+$('#btn-newscan').onclick = ()=>{
+  sfx.tap();
+  battleToken++;
+  FX.confetti = false; FX.parts.length = 0; FX.bolts.length = 0; FX.emitters.length = 0;
+  camReset(0);
+  sel[0] = sel[1] = null;
+  renderSlot(0); renderSlot(1); updateFight();
+  $('#starter').classList.add('hidden');
+  $('#attack-menu').classList.add('hidden');
+  $('#victory').classList.add('hidden');
+  $('#scr-battle').classList.add('hidden');
+  $('#scr-scan').classList.remove('hidden');
+};
+$('#btn-fight').onclick = ()=>{ sfx.tap(); startBattle(); };
+
+/* ============ REKEN TOERNOOI ============ */
+const ri = (a,b)=>a+Math.floor(Math.random()*(b-a+1));
+const PRAISE = ['Goed zo!','Super!','Knap gedaan!','Top gerekend!','Geweldig!','Jaaa, goed!'];
+function findC(name, lvl){
+  const cs = CARDS.filter(c=>c.n===name);
+  if(!cs.length) return CARDS[0];
+  if(lvl==null) return cs[0];
+  return cs.reduce((a,b)=>Math.abs(b.l-lvl)<Math.abs(a.l-lvl)?b:a);
+}
+function resetTopDuo(){
+  $('#cb1').classList.remove('duo');
+  $('#cb1 .stage-b').classList.add('hidden');
+  document.querySelectorAll('#cb1 .mini-hp').forEach(m=>m.classList.add('hidden'));
+}
+
+/* --- somgeneratoren: begin groep 3 -> eind groep 4 --- */
+function g1(){ // minsommen tot 10
+  const h1=ri(2,4), h2=ri(2,4), h3=Math.max(1, 10-h1-h2-ri(0,1));
+  return {pHP:10, oHP:[h1+h2+h3], steps:[
+    {w:'P',k:'hit',t:0,d:h1},{w:'O',k:'ohit',o:0,d:ri(1,3)},
+    {w:'P',k:'hit',t:0,d:h2},{w:'O',k:'ohit',o:0,d:ri(1,2)},
+    {w:'P',k:'hit',t:0,d:h3}]};
+}
+function g2(){ // plus en min tot 10 (splitsen)
+  const a=ri(2,4), b=ri(2, Math.min(4, 8-a));
+  const c=ri(1, 9-(a+b)), c2=10-(a+b)-c;
+  return {pHP:10, oHP:[10], steps:[
+    {w:'P',k:'combo',t:0,a:a,b:b},{w:'O',k:'ohit',o:0,d:ri(1,3)},
+    {w:'P',k:'hit',t:0,d:c},{w:'O',k:'ohit',o:0,d:ri(1,2)},
+    {w:'P',k:'hit',t:0,d:c2}]};
+}
+function g3(){ // tot 20, zonder oversteek
+  const oHP=ri(16,19), u=oHP-10;
+  const h1=ri(2,u-1), h2=u-h1, h3=ri(3,5), h4=10-h3;
+  const o1=ri(2,4), o2=ri(1, 5-o1);
+  return {pHP:15, oHP:[oHP], steps:[
+    {w:'P',k:'hit',t:0,d:h1},{w:'O',k:'ohit',o:0,d:o1},
+    {w:'P',k:'hit',t:0,d:h2},{w:'O',k:'ohit',o:0,d:o2},
+    {w:'P',k:'hit',t:0,d:h3},{w:'P',k:'hit',t:0,d:h4}]};
+}
+function g4(){ // over de 10 heen (tot 20), duo
+  const A=ri(11,13), dA1=ri(A-10+1,9), dA2=A-dA1;
+  const B=ri(12,14), dB1=ri(B-10+1,9), dB2=B-dB1;
+  const a=ri(6,9), b=ri(Math.max(2,11-a), Math.min(9,15-a));
+  return {pHP:20, oHP:[A,B], steps:[
+    {w:'P',k:'hit',t:0,d:dA1},
+    {w:'O',k:'oduo',a:a,b:b},
+    {w:'P',k:'hit',t:0,d:dA2},
+    {w:'P',k:'hit',t:1,d:dB1},
+    {w:'O',k:'ohit',o:1,d:ri(1,3)},
+    {w:'P',k:'hit',t:1,d:dB2}]};
+}
+function g5(){ // rekenen met tientallen (tot 100)
+  const u=ri(3,6), t1=ri(2,3)*10, c1=ri(1,2)*10, c2=ri(1,2)*10;
+  return {pHP:50, oHP:[t1+c1+c2+u], steps:[
+    {w:'P',k:'hit',t:0,d:u},
+    {w:'O',k:'ohit',o:0,d:ri(1,2)*10},
+    {w:'P',k:'hit',t:0,d:t1},
+    {w:'O',k:'ohit',o:0,d:10},
+    {w:'P',k:'combo',t:0,a:c1,b:c2}]};
+}
+function g6(){ // tot 100 zonder oversteek (rijgen)
+  const u=[ri(1,2),ri(1,2),ri(1,2),ri(1,2)];
+  const t=[ri(2,3),ri(1,2),ri(1,2),ri(1,2)];
+  const d=t.map((tt,i)=>tt*10+u[i]);
+  const o1u=ri(1,2), o2u=ri(1,2);
+  return {pHP:65, oHP:[d[0]+d[1]+d[2]+d[3]], steps:[
+    {w:'P',k:'hit',t:0,d:d[0]},
+    {w:'O',k:'ohit',o:0,d:ri(1,2)*10+o1u},
+    {w:'P',k:'hit',t:0,d:d[1]},
+    {w:'O',k:'ohit',o:0,d:10+o2u},
+    {w:'P',k:'combo',t:0,a:d[2],b:d[3]}]};
+}
+function g7(){ // over het tiental (tot 100) + verdubbelen, duo
+  const kk=[14,16,17,18][ri(0,3)], remA=2*kk, ru=remA%10;
+  const dA1=ri(10-ru,9), A=remA+dA1;
+  const xu=ri(5,9), yu=ri(11-xu,9);
+  const x=10*ri(1,2)+xu, y=10*ri(1,2)+yu, remB=x+y;
+  const uB=remB%10, dB1=ri(Math.max(2,10-uB),9), B=remB+dB1;
+  const au=ri(6,9), bu=ri(Math.max(2,11-au),9);
+  return {pHP:80, oHP:[A,B], steps:[
+    {w:'P',k:'hit',t:0,d:dA1},
+    {w:'O',k:'oduo',a:10+au,b:10+bu},
+    {w:'P',k:'dbl',t:0,a:kk},
+    {w:'P',k:'hit',t:1,d:dB1},
+    {w:'O',k:'ohit',o:1,d:ri(6,9)},
+    {w:'P',k:'combo',t:1,a:x,b:y}]};
+}
+function g8(){ // tafels van 1 t/m 5 en 10
+  const m1=[ri(2,5),ri(2,5)], m2=[ri(2,5),10], m3=[ri(3,4),ri(3,5)];
+  return {pHP:80, oHP:[m1[0]*m1[1]+m2[0]*m2[1]+m3[0]*m3[1]], steps:[
+    {w:'P',k:'mul',t:0,a:m1[0],b:m1[1]},
+    {w:'O',k:'ohit',o:0,d:ri(1,2)*10},
+    {w:'P',k:'mul',t:0,a:m2[0],b:m2[1]},
+    {w:'O',k:'ohit',o:0,d:10},
+    {w:'P',k:'mul',t:0,a:m3[0],b:m3[1]}]};
+}
+function g9(){ // kampioen: alles door elkaar
+  const s=ri(11,15), m=[ri(3,4),ri(3,5)];
+  const xu=ri(5,9), yu=ri(11-xu,9), x=10+xu, y=10+yu;
+  let k=ri(13,16), HP=s+m[0]*m[1]+x+y+2*k;
+  while(HP>100){ k--; HP-=2; }
+  return {pHP:90, oHP:[HP], steps:[
+    {w:'P',k:'hit',t:0,d:s},
+    {w:'O',k:'ohit',o:0,d:ri(15,25)},
+    {w:'P',k:'mul',t:0,a:m[0],b:m[1]},
+    {w:'O',k:'ohit',o:0,d:ri(12,24)},
+    {w:'P',k:'combo',t:0,a:x,b:y},
+    {w:'P',k:'dbl',t:0,a:k}]};
+}
+
+const BADGES = [
+ {emo:'🪨', name:'Kiezel',    skill:'Minsommen tot 10',                        sk2:'begin groep 3',
+  picks:[['Pikachu',12],['Squirtle',8],['Charmander',10]], opps:[['Rattata',9]], gen:g1},
+ {emo:'💧', name:'Water',     skill:'Plus- en minsommen tot 10',               sk2:'groep 3',
+  picks:[['Bulbasaur',13],['Vulpix',11],['Eevee',12]], opps:[['Poliwag',13]], gen:g2},
+ {emo:'⚡', name:'Bliksem',   skill:'Sommen tot 20, zonder oversteek',         sk2:'groep 3',
+  picks:[['Pikachu',14],['Sandshrew',12],['Psyduck',15]], opps:[['Voltorb',10]], gen:g3},
+ {emo:'🌈', name:'Regenboog', skill:'Over de 10 heen (tot 20)',                sk2:'eind groep 3',
+  picks:[['Growlithe',18],['Nidoran ♂',20],['Snorlax',20]], opps:[['Meowth',15],['Mankey',7]], gen:g4},
+ {emo:'🌸', name:'Ziel',      skill:'Rekenen met tientallen (tot 100)',        sk2:'eind groep 3',
+  picks:[['Ivysaur',20],['Wartortle',22],['Charmeleon',32]], opps:[['Kadabra',38]], gen:g5},
+ {emo:'🌫️', name:'Moeras',    skill:'Sommen tot 100, zonder oversteek',        sk2:'groep 4',
+  picks:[['Poliwhirl',28],['Ninetales',32],['Raichu',40]], opps:[['Machoke',40]], gen:g6},
+ {emo:'🔥', name:'Vulkaan',   skill:'Over het tiental (tot 100) + verdubbelen',sk2:'groep 4',
+  picks:[['Arcanine',45],['Gyarados',41],['Dewgong',42]], opps:[['Magmar',31],['Haunter',22]], gen:g7},
+ {emo:'🌍', name:'Aarde',     skill:'Keersommen: tafels 1 t/m 5 en 10',        sk2:'eind groep 4',
+  picks:[['Blastoise',52],['Venusaur',67],['Zapdos',64]], opps:[['Machamp',67]], gen:g8},
+ {emo:'🏆', name:'Kampioen',  skill:'Alles door elkaar!',                      sk2:'eind groep 4',
+  picks:[['Blastoise',52],['Zapdos',64],['Alakazam',42]], opps:[['Charizard',76]], gen:g9}
+];
+let leagueProg = 0, gymSel = 0, trainersDone = [0,0,0,0,0,0,0,0,0];
+try{
+  const raw = localStorage.getItem('pkmLeague2');
+  if(raw){ const s=JSON.parse(raw); leagueProg=Math.min(9,s.b|0); trainersDone=s.t||trainersDone; }
+  else leagueProg = Math.min(9, parseInt(localStorage.getItem('pkmLeague')||'0')||0);
+}catch(e){}
+function saveProg(){ try{ localStorage.setItem('pkmLeague2', JSON.stringify({b:leagueProg,t:trainersDone})); }catch(e){} }
+
+/* twee oefen-trainers per route, oplopend in level */
+const TRAINERS = [
+  [['Caterpie',13],['Pidgey',8]],
+  [['Magikarp',8],['Goldeen',12]],
+  [['Ekans',10],['Spearow',13]],
+  [['Diglett',8],['Jigglypuff',14]],
+  [['Drowzee',10],['Slowpoke',18]],
+  [['Geodude',16],['Machop',20]],
+  [['Grimer',17],['Weezing',27]],
+  [['Onix',12],['Rhyhorn',18]],
+  [['Hitmonchan',33],['Electabuzz',35]]
+];
+/* korte oefengevechten in 4 oplopende niveaus; niveau 5 = de echte gym-generator */
+function tg(bi,L){
+  switch(bi){
+    case 0:{ // minsommen: eerst tot 5, dan tot 10
+      if(L===0){ const h1=ri(1,2),h2=ri(1,3);
+        return {pHP:10,oHP:[h1+h2],steps:[{w:'P',k:'hit',t:0,d:h1},{w:'P',k:'hit',t:0,d:h2}]}; }
+      if(L===1){ const h1=ri(1,3),h2=ri(2,4);
+        return {pHP:10,oHP:[h1+h2],steps:[{w:'P',k:'hit',t:0,d:h1},{w:'O',k:'ohit',o:0,d:ri(1,2)},{w:'P',k:'hit',t:0,d:h2}]}; }
+      if(L===2){ const h1=ri(2,4),h2=ri(2,5);
+        return {pHP:10,oHP:[h1+h2],steps:[{w:'P',k:'hit',t:0,d:h1},{w:'O',k:'ohit',o:0,d:ri(1,3)},{w:'P',k:'hit',t:0,d:h2}]}; }
+      const h1=ri(2,4),h2=ri(2,4),h3=Math.max(1,10-h1-h2-ri(0,1));
+      return {pHP:10,oHP:[h1+h2+h3],steps:[{w:'P',k:'hit',t:0,d:h1},{w:'O',k:'ohit',o:0,d:ri(1,3)},{w:'P',k:'hit',t:0,d:h2},{w:'O',k:'ohit',o:0,d:ri(1,2)},{w:'P',k:'hit',t:0,d:h3}]};
+    }
+    case 1:{ // plus en min tot 10
+      const mx=[2,3,4,4][L];
+      const a=ri(1,mx), b=ri(1,Math.min(mx,8-a));
+      if(L<=1){ const c=ri(1,Math.min(3,9-(a+b)));
+        const st=[{w:'P',k:'combo',t:0,a:a,b:b}];
+        if(L===1) st.push({w:'O',k:'ohit',o:0,d:ri(1,2)});
+        st.push({w:'P',k:'hit',t:0,d:c});
+        return {pHP:10,oHP:[a+b+c],steps:st}; }
+      if(L===2){ const c=ri(1,9-(a+b));
+        return {pHP:10,oHP:[a+b+c],steps:[{w:'P',k:'combo',t:0,a:a,b:b},{w:'O',k:'ohit',o:0,d:ri(1,3)},{w:'P',k:'hit',t:0,d:c}]}; }
+      const c1=ri(1,9-(a+b)), c2=10-(a+b)-c1;
+      return {pHP:10,oHP:[10],steps:[{w:'P',k:'combo',t:0,a:a,b:b},{w:'O',k:'ohit',o:0,d:ri(1,3)},{w:'P',k:'hit',t:0,d:c1},{w:'O',k:'ohit',o:0,d:ri(1,2)},{w:'P',k:'hit',t:0,d:c2}]};
+    }
+    case 2:{ // tot 20 zonder oversteek + vriendjes van 10
+      const HP=[ri(11,13),ri(13,16),ri(15,18),ri(16,19)][L], u=HP-10, va=ri(3,7);
+      if(L===0) return {pHP:15,oHP:[HP],steps:[{w:'P',k:'hit',t:0,d:u},{w:'P',k:'combo',t:0,a:va,b:10-va}]};
+      if(L===1){ const h1=ri(1,u-1);
+        return {pHP:15,oHP:[HP],steps:[{w:'P',k:'hit',t:0,d:h1},{w:'O',k:'ohit',o:0,d:ri(1,3)},{w:'P',k:'hit',t:0,d:u-h1},{w:'P',k:'combo',t:0,a:va,b:10-va}]}; }
+      const h1=ri(2,u-1), h3=ri(3,5);
+      return {pHP:15,oHP:[HP],steps:[{w:'P',k:'hit',t:0,d:h1},{w:'O',k:'ohit',o:0,d:ri(1,3)},{w:'P',k:'hit',t:0,d:u-h1},{w:'O',k:'ohit',o:0,d:1},{w:'P',k:'hit',t:0,d:h3},{w:'P',k:'hit',t:0,d:10-h3}]};
+    }
+    case 3:{ // over de 10 heen (tot 20)
+      if(L===0){ const A=ri(11,12), d1=ri(A-10+1,4);
+        return {pHP:20,oHP:[A],steps:[{w:'P',k:'hit',t:0,d:d1},{w:'P',k:'hit',t:0,d:A-d1}]}; }
+      if(L===1){ const A=ri(11,13), d1=ri(A-10+1,6);
+        return {pHP:20,oHP:[A],steps:[{w:'P',k:'hit',t:0,d:d1},{w:'O',k:'ohit',o:0,d:ri(3,5)},{w:'P',k:'hit',t:0,d:A-d1}]}; }
+      if(L===2){ const a=ri(5,8), b=ri(Math.max(2,11-a),Math.min(9,13-a)), A=a+b+ri(1,3);
+        return {pHP:20,oHP:[A],steps:[{w:'P',k:'combo',t:0,a:a,b:b},{w:'O',k:'ohit',o:0,d:ri(3,6)},{w:'P',k:'hit',t:0,d:A-(a+b)}]}; }
+      const A=ri(12,15), d1=ri(A-10+1,8);
+      return {pHP:20,oHP:[A],steps:[{w:'P',k:'hit',t:0,d:d1},{w:'O',k:'ohit',o:0,d:ri(4,7)},{w:'P',k:'hit',t:0,d:A-d1}]};
+    }
+    case 4:{ // tientallen tot 100
+      if(L===0){ const t1=ri(1,2)*10, t2=ri(1,2)*10;
+        return {pHP:40,oHP:[10+t1+t2],steps:[{w:'P',k:'hit',t:0,d:10},{w:'P',k:'combo',t:0,a:t1,b:t2}]}; }
+      if(L===1){ const u=ri(2,4), t=ri(1,3)*10;
+        return {pHP:40,oHP:[t+u],steps:[{w:'P',k:'hit',t:0,d:u},{w:'O',k:'ohit',o:0,d:10},{w:'P',k:'hit',t:0,d:t}]}; }
+      if(L===2){ const u=ri(3,6), t=ri(2,3)*10, c2=ri(1,2)*10;
+        return {pHP:50,oHP:[u+t+10+c2],steps:[{w:'P',k:'hit',t:0,d:u},{w:'O',k:'ohit',o:0,d:10},{w:'P',k:'hit',t:0,d:t},{w:'P',k:'combo',t:0,a:10,b:c2}]}; }
+      const u=ri(3,6), t1=ri(2,3)*10, c1=ri(1,2)*10, c2=ri(1,2)*10;
+      return {pHP:50,oHP:[u+t1+c1+c2],steps:[{w:'P',k:'hit',t:0,d:u},{w:'O',k:'ohit',o:0,d:10},{w:'P',k:'hit',t:0,d:t1},{w:'O',k:'ohit',o:0,d:20},{w:'P',k:'combo',t:0,a:c1,b:c2}]};
+    }
+    case 5:{ // rijgen tot 100 zonder oversteek
+      const T=[1,2,2,3][L];
+      const u1=ri(1,2), u2=ri(1,2);
+      const d1=ri(1,T)*10+u1, d2=ri(1,T)*10+u2;
+      if(L===0) return {pHP:65,oHP:[d1+d2],steps:[{w:'P',k:'hit',t:0,d:d1},{w:'P',k:'hit',t:0,d:d2}]};
+      if(L===1) return {pHP:65,oHP:[d1+d2],steps:[{w:'P',k:'hit',t:0,d:d1},{w:'O',k:'ohit',o:0,d:10+ri(1,2)},{w:'P',k:'hit',t:0,d:d2}]};
+      const u3=ri(1,2), d3=ri(1,T)*10+u3;
+      return {pHP:65,oHP:[d1+d2+d3],steps:[{w:'P',k:'hit',t:0,d:d1},{w:'O',k:'ohit',o:0,d:10+ri(1,3)},{w:'P',k:'combo',t:0,a:d2,b:d3}]};
+    }
+    case 6:{ // verdubbelen + over het tiental (tot 100)
+      if(L===0){ const k2=ri(11,13);
+        return {pHP:60,oHP:[2*k2],steps:[{w:'P',k:'dbl',t:0,a:k2}]}; }
+      const ks=[[12,13,14],[12,13,14],[13,14,16,17]][L-1];
+      const k2=ks[ri(0,ks.length-1)];
+      const rem=2*k2, ru=rem%10, d1=ri(10-ru,9);
+      const st=[{w:'P',k:'hit',t:0,d:d1}];
+      if(L>=2) st.push({w:'O',k:'ohit',o:0,d:ri(6,9)});
+      st.push({w:'P',k:'dbl',t:0,a:k2});
+      return {pHP:60,oHP:[rem+d1],steps:st};
+    }
+    case 7:{ // tafels: eerst 2 en 10, dan 5, dan 3, dan 4
+      const sets=[[2,10],[5,2],[3,10],[4,5]][L];
+      const m1=[ri(2,5),sets[0]], m2=[ri(2,5),sets[1]];
+      const st=[{w:'P',k:'mul',t:0,a:m1[0],b:m1[1]}];
+      if(L>=1) st.push({w:'O',k:'ohit',o:0,d:10});
+      st.push({w:'P',k:'mul',t:0,a:m2[0],b:m2[1]});
+      return {pHP:50,oHP:[m1[0]*m1[1]+m2[0]*m2[1]],steps:st};
+    }
+    default:{ // kampioensroute: alles door elkaar, oplopend
+      const xu=ri(5,9), yu=ri(11-xu,9), x=10+xu, y=10+yu;
+      if(L===0){ const d1=ri(11,14);
+        return {pHP:60,oHP:[d1+x+y],steps:[{w:'P',k:'hit',t:0,d:d1},{w:'P',k:'combo',t:0,a:x,b:y}]}; }
+      if(L===1){ const m=[ri(3,4),ri(3,4)], d1=ri(11,14);
+        return {pHP:60,oHP:[d1+m[0]*m[1]+x+y],steps:[{w:'P',k:'hit',t:0,d:d1},{w:'O',k:'ohit',o:0,d:ri(11,15)},{w:'P',k:'mul',t:0,a:m[0],b:m[1]},{w:'P',k:'combo',t:0,a:x,b:y}]}; }
+      if(L===2){ const k2=ri(12,15), d1=ri(12,16);
+        return {pHP:70,oHP:[d1+x+y+2*k2],steps:[{w:'P',k:'hit',t:0,d:d1},{w:'O',k:'ohit',o:0,d:ri(11,17)},{w:'P',k:'combo',t:0,a:x,b:y},{w:'P',k:'dbl',t:0,a:k2}]}; }
+      const m=[ri(3,4),ri(3,5)]; let k2=ri(12,15), d1=ri(12,16);
+      let HP=d1+m[0]*m[1]+x+y+2*k2;
+      while(HP>100){ k2--; HP-=2; }
+      return {pHP:80,oHP:[HP],steps:[{w:'P',k:'hit',t:0,d:d1},{w:'O',k:'ohit',o:0,d:ri(12,20)},{w:'P',k:'mul',t:0,a:m[0],b:m[1]},{w:'O',k:'ohit',o:0,d:ri(11,18)},{w:'P',k:'combo',t:0,a:x,b:y},{w:'P',k:'dbl',t:0,a:k2}]};
+    }
+  }
+}
+
+/* --- schermbeheer --- */
+function showScreen(s){
+  for(const id of ['scr-home','scr-scan','scr-league','scr-battle'])
+    $('#'+id).classList.toggle('hidden', id!=='scr-'+s);
+  $('#btn-home').classList.toggle('hidden', s==='home');
+  for(const id of ['starter','attack-menu','victory','badgewin','question','tourpick','picker','route-panel'])
+    $('#'+id).classList.add('hidden');
+}
+$('#btn-home').onclick = ()=>{
+  sfx.tap(); battleToken++;
+  FX.confetti=false; FX.parts.length=0; FX.emitters.length=0; FX.bolts.length=0; FX.arcs.length=0;
+  camReset(0); resetTopDuo();
+  try{ if('speechSynthesis' in window) speechSynthesis.cancel(); }catch(e){}
+  showScreen('home');
+};
+$('#btn-mode-scan').onclick = ()=>{ sfx.tap(); showScreen('scan'); };
+$('#btn-mode-league').onclick = ()=>{ sfx.tap(); ac(); openLeague(); };
+
+/* --- avonturenkaart --- */
+const RDECO = ['🌵','🌊','🏙️','🌈','🌻','🌫️','🌋','⛰️','☁️'];
+function qbez(p0,c,p1,t){ const u=1-t; return {x:u*u*p0.x+2*u*t*c.x+t*t*p1.x, y:u*u*p0.y+2*u*t*c.y+t*t*p1.y}; }
+function mapPoints(W){
+  const pts=[{x:W*0.5, y:1770}];                       // start
+  for(let i=0;i<8;i++) pts.push({x: i%2===0 ? W*0.27 : W*0.73, y: 1610-i*182});
+  pts.push({x:W*0.5, y:150});                          // league
+  return pts;
+}
+function openLeague(){
+  showScreen('league');
+  renderMap();
+}
+function renderMap(){
+  const wrap=$('#map-wrap');
+  const W=wrap.clientWidth || Math.min(innerWidth,440) || 400;
+  // oude nodes weg
+  wrap.querySelectorAll('.gnode,.tdot,.mdeco,#hero').forEach(e=>e.remove());
+  const pts=mapPoints(W);
+  const svg=$('#map-svg');
+  svg.setAttribute('viewBox','0 0 '+W+' 1850');
+  let d='M '+pts[0].x+' '+pts[0].y;
+  const ctrls=[];
+  for(let i=1;i<pts.length;i++){
+    const p0=pts[i-1],p1=pts[i];
+    const c={x:(i%2? p1.x*1.25-p0.x*0.25 : p1.x*0.75+p0.x*0.25), y:(p0.y+p1.y)/2};
+    ctrls.push(c);
+    d+=' Q '+c.x+' '+c.y+' '+p1.x+' '+p1.y;
+  }
+  svg.innerHTML =
+    '<path d="'+d+'" fill="none" stroke="rgba(0,0,0,.35)" stroke-width="16" stroke-linecap="round"/>' +
+    '<path d="'+d+'" fill="none" stroke="#c9a15f" stroke-width="12" stroke-linecap="round"/>' +
+    '<path d="'+d+'" fill="none" stroke="#f2d9a4" stroke-width="3.5" stroke-dasharray="2 14" stroke-linecap="round"/>';
+  // start-vlag
+  const flag=document.createElement('div'); flag.className='mdeco';
+  flag.style.left=pts[0].x+'px'; flag.style.top=(pts[0].y+4)+'px'; flag.textContent='🚩';
+  wrap.appendChild(flag);
+  // gyms + league
+  for(let i=0;i<9;i++){
+    const p=pts[i+1], B=BADGES[i];
+    const n=document.createElement('div');
+    n.className='gnode'+(i===8?' league':'')+(i<leagueProg?' won':'')+(i===Math.min(leagueProg,8)?' now':'')+(i>leagueProg?' lock':'');
+    n.style.left=p.x+'px'; n.style.top=p.y+'px';
+    n.innerHTML='<div class="be">'+B.emo+'</div><div class="bn">'+(i===8?'League':'Gym '+(i+1))+'<br>'+B.name+'</div>';
+    n.onclick=()=>{ sfx.tap(); openRoute(i); };
+    wrap.appendChild(n);
+    // vijf oefenrondes op de route naar deze gym
+    for(let k=0;k<5;k++){
+      const q=qbez(pts[i],ctrls[i],pts[i+1], 0.16+k*0.17);
+      const td=document.createElement('div');
+      const done=(trainersDone[i]>>k)&1;
+      td.className='tdot'+(done?' done':'')+(i>leagueProg?' lockd':'');
+      td.style.left=q.x+'px'; td.style.top=q.y+'px';
+      td.textContent=done?'⭐':String(k+1);
+      td.onclick=()=>{ sfx.tap(); openRoute(i); };
+      wrap.appendChild(td);
+    }
+    // streek-decoratie
+    const dec=document.createElement('div'); dec.className='mdeco';
+    dec.style.left=(p.x<W/2? W*0.82 : W*0.16)+'px'; dec.style.top=p.y+'px';
+    dec.textContent=RDECO[i];
+    wrap.appendChild(dec);
+  }
+  // kasteel achter de league
+  const kas=document.createElement('div'); kas.className='mdeco';
+  kas.style.left=pts[9].x+'px'; kas.style.top=(pts[9].y-64)+'px';
+  kas.style.fontSize='44px'; kas.textContent='🏰';
+  wrap.appendChild(kas);
+  // held op pad naar de volgende uitdaging
+  const hi=Math.min(leagueProg,8);
+  const hp2=qbez(pts[hi],ctrls[hi],pts[hi+1], leagueProg>8?1:0.16);
+  const hero=document.createElement('div'); hero.id='hero';
+  hero.style.left=hp2.x+'px'; hero.style.top=hp2.y+'px';
+  hero.textContent = leagueProg>8 ? '🥇' : '🚶';
+  wrap.appendChild(hero);
+  // naar de held scrollen
+  const sc=$('#map-scroll');
+  requestAnimationFrame(()=>{ sc.scrollTop = Math.max(0, hp2.y - sc.clientHeight*0.55); });
+}
+function openRoute(i){
+  gymSel=i;
+  const B=BADGES[i], locked=i>leagueProg;
+  $('#rp-emo').textContent=B.emo;
+  $('#rp-title').textContent=(i===8?'Pokémon League':'Gym '+(i+1)+' · '+B.name);
+  $('#rp-skill').innerHTML=locked
+    ? 'Nog op slot! Versla eerst gym '+leagueProg+' om deze route te openen.'
+    : B.skill+'<br><small>('+B.sk2+')</small>';
+  const rounds=$('#rp-rounds'); rounds.innerHTML='';
+  for(let k=0;k<5;k++){
+    const b=document.createElement('button');
+    const done=(trainersDone[i]>>k)&1;
+    b.className='rnd'+(done?' done':'');
+    b.textContent=done?'⭐':String(k+1);
+    b.disabled=locked; b.style.opacity=locked?0.5:1;
+    b.onclick=()=>{ if(locked) return; sfx.tap(); $('#route-panel').classList.add('hidden'); playBattle(i,k); };
+    rounds.appendChild(b);
+  }
+  const g=$('#rp-gym');
+  g.innerHTML='🏅 <div>'+(i===8?'DAAG DE KAMPIOEN UIT!':'GYM-GEVECHT!')+'<small>tegen '+B.opps.map(o=>o[0]).join(' en ')+' · net zo moeilijk als ronde 5, zonder hulpjes'+(i<leagueProg?' · al gewonnen':'')+'</small></div><span class="st">'+(i<leagueProg?'🏅':'')+'</span>';
+  g.disabled=locked; g.style.opacity=locked?0.5:1;
+  g.onclick=()=>{ if(locked) return; sfx.tap(); $('#route-panel').classList.add('hidden'); playBattle(i,'gym'); };
+  $('#rp-close').onclick=()=>{ sfx.tap(); $('#route-panel').classList.add('hidden'); };
+  $('#route-panel').classList.remove('hidden');
+}
+
+/* --- toernooi-gevecht --- */
+function pickStarter(B){
+  return new Promise(res=>{
+    const ov=$('#tourpick'), row=$('#tp-row'); row.innerHTML='';
+    for(const [nm,lv] of B.picks){
+      const c=findC(nm,lv);
+      const b=document.createElement('button'); b.className='st-pick';
+      const img=document.createElement('img'); img.src=ART(c.x);
+      img.onerror=()=>{ img.onerror=null; img.src=c.img; };
+      const sp=document.createElement('span'); sp.textContent=c.n;
+      b.appendChild(img); b.appendChild(sp);
+      b.onclick=()=>{ sfx.tap(); ov.classList.add('hidden'); res(c); };
+      row.appendChild(b);
+    }
+    say('Kies jouw Pokémon!');
+    ov.classList.remove('hidden');
+  });
+}
+function setupBottom(card, hp){
+  const ui=fighterUI(0);
+  ui.nm.textContent=card.n; ui.lv.textContent='LV.'+card.l;
+  ui.sprite.classList.remove('ko','dim','knock','hitflash');
+  ui.aura.classList.remove('on'); ui.sprite.style.opacity=1;
+  ui.sprite.src=ART(card.x);
+  ui.sprite.onerror=()=>{ ui.sprite.onerror=null; ui.sprite.src=card.img; };
+  const f={card,hp,max:hp,ui}; setHP(f); return f;
+}
+function setupTop(opps,oHPs){
+  const cb=$('#cb1'), duo=oHPs.length>1;
+  cb.classList.toggle('duo',duo);
+  cb.querySelector('.stage-b').classList.toggle('hidden',!duo);
+  cb.querySelectorAll('.mini-hp').forEach(m=>m.classList.toggle('hidden',!duo));
+  const res=[];
+  for(let i=0;i<oHPs.length;i++){
+    const card=findC(opps[i][0],opps[i][1]);
+    const stage=cb.querySelectorAll('.stage')[i];
+    const spr=stage.querySelector('.sprite');
+    spr.classList.remove('ko','dim','knock','hitflash'); spr.style.opacity=1;
+    spr.src=ART(card.x); spr.onerror=()=>{ spr.onerror=null; spr.src=card.img; };
+    stage.querySelector('.aura').classList.remove('on');
+    let fill,txt;
+    if(duo){ fill=stage.querySelector('.mfill'); txt=stage.querySelector('.mtxt'); }
+    else{
+      fill=cb.querySelector('.panel-inf .fill'); txt=cb.querySelector('.panel-inf .hp-txt');
+      cb.querySelector('.panel-inf .n').textContent=card.n;
+      cb.querySelector('.panel-inf .lv').textContent='LV.'+card.l;
+    }
+    const f={card,hp:oHPs[i],max:oHPs[i],ui:{sprite:spr,aura:stage.querySelector('.aura'),ring:stage.querySelector('.ring'),fill,hpTxt:txt}};
+    setHP(f); res.push(f);
+  }
+  return res;
+}
+
+/* --- rekensom stellen, met NL-rekendidactiek als hulp --- */
+let CUR = {badge:0, gym:true};
+function aidFor(q){
+  if(CUR.gym) return null;
+  const {a,op,b}=q;
+  if(op==='×') return b===10 ? 'tien' : 'rows';
+  if(a<=10 && b<=10 && (op==='−' || a+b<=10)) return 'dots';
+  if(a<=20 && b<=20 && (op==='−' || a+b<=20)) return 'split';
+  return op==='+' ? 'kolom' : 'line';
+}
+function dotsHtml(n,cls){ let s=''; for(let i=0;i<n;i++) s+='<span class="dot '+(cls||'')+'"></span>'; return s; }
+function buildDots(q,el){
+  const {a,op,b}=q;
+  if(op==='−') el.innerHTML='<div class="dotrow">'+dotsHtml(a-b)+dotsHtml(b,'x')+'</div><div>Tel de gele stippen!</div>';
+  else el.innerHTML='<div class="dotrow">'+dotsHtml(a)+dotsHtml(b,'b')+'</div><div>Tel alle stippen samen!</div>';
+}
+function buildRows(q,el){
+  let rows=''; for(let r=0;r<q.a;r++) rows+='<div class="dotrow">'+dotsHtml(q.b)+'</div>';
+  el.innerHTML=rows+'<div>'+q.a+' rijen van '+q.b+'</div>';
+}
+function buildTien(q,el){
+  el.innerHTML='<div class="aid-line">'+q.a+' × 10: zet een 0 achter de '+q.a+'!</div>';
+}
+function fb(exp){ return '<span class="fillbox" data-exp="'+exp+'"></span>'; }
+function buildSplit(q,el){
+  const {a,op,b}=q; let top,l1,l2,lines;
+  if(op==='+'){
+    if(a<10 && a+b>10){ top=b; l1=10-a; l2=b-l1;               // aanvullen tot 10
+      lines='<div class="aid-line">'+a+' + '+fb(l1)+' = 10</div><div class="aid-line">10 + '+fb(l2)+' = ?</div>';
+    } else { top=a; l1=10; l2=a-10;                             // splits het grote getal
+      lines='<div class="aid-line">'+l2+' + '+b+' = '+fb(l2+b)+'</div><div class="aid-line">Doe er 10 bij = ?</div>'; }
+  } else {
+    if(a>10 && b>a-10){ top=b; l1=a-10; l2=b-l1;                // oversteek: via de 10
+      lines='<div class="aid-line">'+a+' − '+fb(l1)+' = 10</div><div class="aid-line">10 − '+fb(l2)+' = ?</div>';
+    } else if(a>10){ top=a; l1=10; l2=a-10;
+      lines='<div class="aid-line">'+l2+' − '+b+' = '+fb(l2-b)+'</div><div class="aid-line">Doe er 10 bij = ?</div>';
+    } else { top=a; l1=b; l2=a-b;
+      lines='<div class="aid-line">Splits '+a+' in '+b+' en de rest!</div>'; }
+  }
+  el.innerHTML='<div class="split-top">'+top+'</div>'+
+    '<div class="split-legs">'+fb(l1)+fb(l2)+'</div>'+lines+
+    '<div style="font-size:12.5px;color:var(--ink-soft);margin-top:4px">Splits het getal, net als op school. Tik een vakje aan en vul in!</div>';
+}
+function buildKolom(q,el){
+  const {a,b}=q;
+  const Ta=Math.floor(a/10)*10, Ua=a%10, Tb=Math.floor(b/10)*10, Ub=b%10;
+  el.innerHTML=
+    '<div class="kolom-row">'+a+' = <span class="te">'+Ta+'<i>'+Ua+'</i></span></div>'+
+    '<div class="kolom-row">'+b+' = <span class="te">'+Tb+'<i>'+Ub+'</i></span></div>'+
+    '<div class="aid-line">'+Ta+' + '+Tb+' = '+fb(Ta+Tb)+'</div>'+
+    '<div class="aid-line">'+Ua+' + '+Ub+' = '+fb(Ua+Ub)+'</div>'+
+    '<div class="aid-line">Tel ze samen = ?</div>';
+}
+function buildLine(q,el){
+  const {a,op,b}=q, sgn=op==='−'?-1:1;
+  const hops=[];
+  for(let i=0;i<Math.floor(b/10);i++) hops.push(10*sgn);
+  if(b%10) hops.push((b%10)*sgn);
+  const vals=[a]; for(const h of hops) vals.push(vals[vals.length-1]+h);
+  let done=0;
+  el.innerHTML='<div style="font-weight:800;font-size:13.5px">Spring op de getallenlijn: eerst de tientallen!</div>'+
+    '<svg id="nl-svg" viewBox="0 0 300 96" xmlns="http://www.w3.org/2000/svg"></svg>'+
+    '<button id="nl-jump">Spring! 🐸</button><div id="nl-msg" style="font-size:12.5px;color:var(--ink-soft);margin-top:4px"></div>';
+  const draw=()=>{
+    const n=hops.length, x0=26, dx=(300-52)/n, y=64;
+    let s='<line x1="8" y1="'+y+'" x2="292" y2="'+y+'" stroke="#cfc8ff" stroke-width="3"/>';
+    for(let i=0;i<=n;i++){
+      const x=x0+i*dx;
+      s+='<line x1="'+x+'" y1="'+(y-7)+'" x2="'+x+'" y2="'+(y+7)+'" stroke="#cfc8ff" stroke-width="3"/>';
+      const lab = i===n ? '?' : (i<=done ? vals[i] : '');
+      if(lab!=='') s+='<text x="'+x+'" y="'+(y+24)+'" fill="'+(i===n?'#ffd94d':'#ffffff')+'" font-size="16" font-weight="800" text-anchor="middle">'+lab+'</text>';
+    }
+    for(let i=0;i<done;i++){
+      const x1=x0+i*dx, x2=x0+(i+1)*dx, mx=(x1+x2)/2;
+      s+='<path d="M '+x1+' '+(y-6)+' Q '+mx+' '+(y-44)+' '+x2+' '+(y-6)+'" fill="none" stroke="#43d97b" stroke-width="3.5"/>';
+      s+='<text x="'+mx+'" y="'+(y-30)+'" fill="#43d97b" font-size="14" font-weight="800" text-anchor="middle">'+(hops[i]>0?'+':'')+hops[i]+'</text>';
+    }
+    el.querySelector('#nl-svg').innerHTML=s;
+    if(done>=hops.length){
+      el.querySelector('#nl-jump').style.display='none';
+      el.querySelector('#nl-msg').textContent='Waar land je? Vul het antwoord in!';
+    }
+  };
+  el.querySelector('#nl-jump').onclick=(e)=>{ e.stopPropagation(); sfx.tap(); if(done<hops.length){ done++; draw(); } };
+  draw();
+}
+const AID_BUILDERS = {dots:buildDots, rows:buildRows, tien:buildTien, split:buildSplit, kolom:buildKolom, line:buildLine};
+
+function ask(q){
+  return new Promise(res=>{
+    const ov=$('#question'), eq=$('#q-eq'), ctx=$('#q-ctx'), hint=$('#q-hint'), pad=$('#q-pad'), helpBtn=$('#q-help');
+    const ans = q.op==='−' ? q.a-q.b : q.op==='+' ? q.a+q.b : q.a*q.b;
+    const aid = aidFor(q);
+    let cur='', tries=0, done=false, selBox=null;
+    const render=()=>{ eq.innerHTML=q.a+' '+q.op+' '+q.b+' = <span class="q-ans">'+(cur||'&nbsp;')+'</span>'; };
+    const selectBox=el=>{
+      hint.querySelectorAll('.fillbox.sel').forEach(x=>x.classList.remove('sel'));
+      selBox=el; if(el) el.classList.add('sel');
+    };
+    const openAid=()=>{
+      if(!aid) return;
+      hint.classList.remove('hidden');
+      AID_BUILDERS[aid](q, hint);
+      selectBox(hint.querySelector('.fillbox'));
+    };
+    ctx.innerHTML=(q.img?'<img src="'+q.img+'" alt="">':'')+'<span>'+q.ctx+'</span>';
+    hint.classList.add('hidden'); hint.innerHTML='';
+    eq.classList.remove('good','bad');
+    helpBtn.classList.toggle('hidden', !aid);
+    helpBtn.onclick=()=>{ sfx.tap(); openAid(); };
+    hint.onclick=(e)=>{
+      const f=e.target.closest ? e.target.closest('.fillbox') : null;
+      if(f && !f.classList.contains('done')) selectBox(f);
+    };
+    if(!pad.dataset.built){
+      pad.dataset.built='1';
+      for(const k of ['1','2','3','4','5','6','7','8','9','⌫','0','OK']){
+        const b=document.createElement('button');
+        b.className='q-key'+(k==='OK'?' ok':'');
+        b.textContent=k; b.dataset.k=k;
+        pad.appendChild(b);
+      }
+    }
+    const finish=()=>{ done=true; ov.classList.add('hidden'); pad.onclick=null; res(ans); };
+    pad.onclick=(e)=>{
+      const k=e.target.dataset ? e.target.dataset.k : null;
+      if(!k || done) return;
+      sfx.tap();
+      // invulvakje van het hulpmiddel actief? dan gaat het toetsenbord daarheen
+      if(selBox && !selBox.classList.contains('done')){
+        const exp=selBox.dataset.exp;
+        if(k==='⌫'){ selBox.textContent=selBox.textContent.slice(0,-1); return; }
+        if(k==='OK'){ selectBox(null); return; }
+        if(selBox.textContent.length<exp.length) selBox.textContent+=k;
+        if(selBox.textContent.length===exp.length){
+          if(selBox.textContent===exp){
+            selBox.classList.remove('sel'); selBox.classList.add('done');
+            tone(880,.1,'triangle',.12);
+            const next=hint.querySelector('.fillbox:not(.done)');
+            selectBox(next);
+            if(!next) say('Goed! Vul nu het antwoord van de som in!');
+          } else {
+            const sb=selBox;
+            sb.classList.add('err'); tone(180,.18,'sawtooth',.1,-60);
+            setTimeout(()=>{ sb.classList.remove('err'); sb.textContent=''; }, 380);
+          }
+        }
+        return;
+      }
+      if(k==='⌫'){ cur=cur.slice(0,-1); render(); return; }
+      if(k!=='OK'){ if(cur.length<3){ cur+=k; render(); } return; }
+      if(cur==='') return;
+      if(+cur===ans){
+        eq.classList.add('good');
+        say(PRAISE[ri(0,PRAISE.length-1)]);
+        burst(innerWidth/2, innerHeight*0.55, 'Colorless', 30);
+        tone(880,.12,'triangle',.14); setTimeout(()=>tone(1320,.16,'triangle',.14),120);
+        setTimeout(finish, 800);
+      } else {
+        tries++; cur=''; render();
+        eq.classList.remove('bad'); void eq.offsetWidth; eq.classList.add('bad');
+        tone(180,.2,'sawtooth',.12,-60);
+        if(tries===1) say('Bijna! Probeer het nog een keer.');
+        if(tries===2){
+          if(aid){ openAid(); say('Kijk, hier is hulp! Vul de vakjes in.'); }
+          else {
+            hint.classList.remove('hidden');
+            hint.innerHTML='<div class="aid-line">✏️ Gym-regel: geen hulpjes!</div><div>Pak pen en papier en reken het uit zoals je het geoefend hebt.</div>';
+            say('In de gym mag je geen hulpjes gebruiken! Pak pen en papier en reken het uit.');
+          }
+        }
+        if(tries>=3){
+          say('Het antwoord is '+ans+'.');
+          cur=String(ans); render(); eq.classList.add('good');
+          setTimeout(finish, 1500);
+        }
+      }
+    };
+    render();
+    say(q.speak||q.ctx);
+    ov.classList.remove('hidden');
+  });
+}
+
+/* --- beurten --- */
+function subChip(el, txt){ chipAt(el, txt, true); }
+async function pAttack(P,D,token,o){
+  const type=P.card.t[0], tp=T(type);
+  P._ai=((P._ai||0)+1)%Math.max(1,(P.card.a||[]).length);
+  const attName=(P.card.a && P.card.a[P._ai]) ? P.card.a[P._ai].n : 'Tackle';
+  let title = o.combo ? 'Dubbele aanval!' : o.mul ? o.mul[0]+' × '+attName+'!' : (o.dbl!=null) ? 'Verdubbel-aanval!' : attName+'!';
+  P.ui.aura.style.setProperty('--aura',tp.col); P.ui.aura.classList.add('on');
+  say(P.card.n+' gebruikt '+title);
+  await banner('<div class="brow"><img class="bimg" src="'+P.ui.sprite.src+'"><span class="bemo">'+tp.emo+'</span><img class="bimg" src="'+D.ui.sprite.src+'"></div>'+
+               P.card.n+': <span style="color:var(--gold)">'+title+'</span>', 1700);
+  if(token!==battleToken) return;
+  const ca=center(P.ui.sprite), cd=center(D.ui.sprite);
+  P.ui.ring.style.background='radial-gradient(ellipse at center, '+tp.col+'aa, transparent 70%)';
+  if(!REDUCED) camZoom(ca.x,ca.y,1.12,600);
+  converge(ca.x,ca.y,type,26); tone(200,.6,'sawtooth',.07,500);
+  await sleep(REDUCED?200:850); if(token!==battleToken) return;
+  if(!REDUCED) camReset(400);
+  sfx.whoosh();
+  P.ui.sprite.style.transform='translate(30px,-36px) scale(1.12) rotate(-6deg) scaleX(-1)';
+  if(o.mul){
+    for(let i=0;i<o.mul[0];i++){
+      orb(ca.x,ca.y,cd.x,cd.y,type,13);
+      await sleep(240); if(token!==battleToken) return;
+      burst(cd.x,cd.y,type,12); sfx.hit(); dmgAt(D.ui.sprite,o.mul[1]);
+      await sleep(170); if(token!==battleToken) return;
+    }
+  } else if(o.combo){
+    orb(ca.x,ca.y,cd.x,cd.y,type,24);
+    await sleep(430); burst(cd.x,cd.y,type,16); sfx.hit(); dmgAt(D.ui.sprite,o.combo[0]);
+    await sleep(260); if(token!==battleToken) return;
+    orb(ca.x,ca.y,cd.x,cd.y,type,20);
+    await sleep(370); burst(cd.x,cd.y,type,16); sfx.hit(); dmgAt(D.ui.sprite,o.combo[1]);
+  } else if(o.dbl!=null){
+    orb(ca.x,ca.y,cd.x,cd.y,type,22);
+    await sleep(400); burst(cd.x,cd.y,type,14); sfx.hit(); dmgAt(D.ui.sprite,o.dbl);
+    await sleep(240); if(token!==battleToken) return;
+    orb(ca.x,ca.y,cd.x,cd.y,type,18);
+    await sleep(340); burst(cd.x,cd.y,type,14); sfx.hit(); dmgAt(D.ui.sprite,o.dbl);
+  } else {
+    const w = REDUCED ? 230 : travelFX(ca.x,ca.y,cd.x,cd.y,type);
+    if(REDUCED) orb(ca.x,ca.y,cd.x,cd.y,type,12);
+    await sleep(w); if(token!==battleToken) return;
+    impactFX(cd.x,cd.y,type); sfx.hit(); dmgAt(D.ui.sprite,o.d);
+    if(!REDUCED){ $('#scr-battle').classList.add('shake'); setTimeout(()=>$('#scr-battle').classList.remove('shake'),460); }
+    if(!REDUCED){ D.ui.sprite.classList.add('knock'); setTimeout(()=>D.ui.sprite.classList.remove('knock'),820); }
+  }
+  P.ui.sprite.style.transform='';
+  P.ui.aura.classList.remove('on'); P.ui.ring.style.background='';
+  await sleep(500); if(token!==battleToken) return;
+  let q,total;
+  if(o.combo){ total=o.combo[0]+o.combo[1];
+    q={img:P.ui.sprite.src, ctx:P.card.n+' raakt 2 keer: '+o.combo[0]+' en '+o.combo[1]+' schade!', a:o.combo[0], op:'+', b:o.combo[1],
+       speak:P.card.n+' raakt twee keer! Hoeveel is '+o.combo[0]+' plus '+o.combo[1]+'?'};
+  } else if(o.mul){ total=o.mul[0]*o.mul[1];
+    q={img:P.ui.sprite.src, ctx:P.card.n+' raakt '+o.mul[0]+' keer met '+o.mul[1]+' schade!', a:o.mul[0], op:'×', b:o.mul[1],
+       speak:'Hoeveel is '+o.mul[0]+' keer '+o.mul[1]+'?'};
+  } else if(o.dbl!=null){ total=o.dbl*2;
+    q={img:P.ui.sprite.src, ctx:'Verdubbel-aanval! Twee keer '+o.dbl+' schade!', a:o.dbl, op:'+', b:o.dbl,
+       speak:'Wat is het dubbele van '+o.dbl+'?'};
+  } else { total=o.d;
+    q={img:D.ui.sprite.src, ctx:D.card.n+' had '+D.hp+' HP en krijgt '+o.d+' schade!', a:D.hp, op:'−', b:o.d,
+       speak:D.card.n+' heeft '+D.hp+' HP. De aanval doet '+o.d+' schade. Hoeveel HP blijft er over?'};
+  }
+  await ask(q); if(token!==battleToken) return;
+  const nw=Math.max(0, D.hp-total);
+  if(o.combo || o.mul || o.dbl!=null){
+    subChip(D.ui.sprite, D.hp+' − '+total+' = '+nw);
+    impactFX(cd.x,cd.y,type); sfx.hit();
+    if(!REDUCED){ $('#scr-battle').classList.add('shake'); setTimeout(()=>$('#scr-battle').classList.remove('shake'),460); }
+    if(!REDUCED){ D.ui.sprite.classList.add('knock'); setTimeout(()=>D.ui.sprite.classList.remove('knock'),820); }
+  }
+  D.hp=nw; setHP(D);
+  if(D.hp<=0){
+    sfx.ko(); say(D.card.n+' is verslagen!');
+    D.ui.sprite.classList.add('ko');
+    await banner('<div class="brow"><span class="bemo">💫</span></div>'+D.card.n+' is verslagen!', 1500);
+  }
+  await sleep(900);
+}
+async function oAttack(A,P,d,token){
+  const type=A.card.t[0], tp=T(type);
+  const attName=(A.card.a && A.card.a[0]) ? A.card.a[0].n : 'Tackle';
+  A.ui.aura.style.setProperty('--aura',tp.col); A.ui.aura.classList.add('on');
+  say(A.card.n+' valt aan met '+attName+'!');
+  await banner('<div class="brow"><img class="bimg" src="'+A.ui.sprite.src+'"><span class="bemo">'+tp.emo+'</span></div>'+
+               A.card.n+' valt aan: <span style="color:var(--gold)">'+attName+'!</span>', 1600);
+  if(token!==battleToken) return;
+  const ca=center(A.ui.sprite), cd=center(P.ui.sprite);
+  converge(ca.x,ca.y,type,20); tone(200,.5,'sawtooth',.06,400);
+  await sleep(REDUCED?180:650); if(token!==battleToken) return;
+  sfx.whoosh();
+  A.ui.sprite.style.transform='translate(-28px,34px) scale(1.1) rotate(6deg)';
+  orb(ca.x,ca.y,cd.x,cd.y,type,REDUCED?12:34);
+  await sleep(REDUCED?220:600);
+  A.ui.sprite.style.transform='';
+  A.ui.aura.classList.remove('on');
+  if(token!==battleToken) return;
+  burst(cd.x,cd.y,type,26); sfx.hit(); dmgAt(P.ui.sprite,d);
+  if(!REDUCED){ P.ui.sprite.classList.add('knock'); setTimeout(()=>P.ui.sprite.classList.remove('knock'),820); }
+  await sleep(500); if(token!==battleToken) return;
+  await ask({img:P.ui.sprite.src, ctx:P.card.n+' had '+P.hp+' HP en krijgt '+d+' schade!', a:P.hp, op:'−', b:d,
+             speak:P.card.n+' heeft '+P.hp+' HP en krijgt '+d+' schade. Hoeveel HP blijft er over?'});
+  if(token!==battleToken) return;
+  P.hp=Math.max(1, P.hp-d); setHP(P);
+  await sleep(900);
+}
+async function oDuo(O,P,a,b,token){
+  const alive=O.filter(o=>o.hp>0);
+  const A1=alive[0], A2=alive[1]||alive[0];
+  say(A1.card.n+' en '+A2.card.n+' vallen samen aan!');
+  await banner('<div class="brow"><img class="bimg" src="'+A1.ui.sprite.src+'"><span class="bemo">⚔️</span><img class="bimg" src="'+A2.ui.sprite.src+'"></div>Ze vallen samen aan!', 1600);
+  if(token!==battleToken) return;
+  const cd=center(P.ui.sprite);
+  const c1=center(A1.ui.sprite), c2=center(A2.ui.sprite);
+  orb(c1.x,c1.y,cd.x,cd.y,A1.card.t[0],26);
+  await sleep(450); burst(cd.x,cd.y,A1.card.t[0],16); sfx.hit(); dmgAt(P.ui.sprite,a);
+  await sleep(300); if(token!==battleToken) return;
+  orb(c2.x,c2.y,cd.x,cd.y,A2.card.t[0],26);
+  await sleep(450); burst(cd.x,cd.y,A2.card.t[0],16); sfx.hit(); dmgAt(P.ui.sprite,b);
+  if(!REDUCED){ P.ui.sprite.classList.add('knock'); setTimeout(()=>P.ui.sprite.classList.remove('knock'),820); }
+  await sleep(500); if(token!==battleToken) return;
+  await ask({img:P.ui.sprite.src, ctx:A1.card.n+' doet '+a+' en '+A2.card.n+' doet '+b+' schade!', a:a, op:'+', b:b,
+             speak:'Hoeveel schade is '+a+' plus '+b+' samen?'});
+  if(token!==battleToken) return;
+  const tot=a+b;
+  await ask({img:P.ui.sprite.src, ctx:P.card.n+' had '+P.hp+' HP en krijgt '+tot+' schade!', a:P.hp, op:'−', b:tot,
+             speak:P.card.n+' heeft '+P.hp+' HP en krijgt '+tot+' schade. Hoeveel HP blijft er over?'});
+  if(token!==battleToken) return;
+  P.hp=Math.max(1, P.hp-tot); setHP(P);
+  await sleep(900);
+}
+
+async function playBattle(bi, kind){
+  const B=BADGES[bi], isGym=(kind==='gym');
+  CUR={badge:bi, gym:isGym};
+  showScreen('battle');
+  resetTopDuo();
+  const starter = await pickStarter(B);
+  const token = ++battleToken;
+  const topTier = isGym || kind===4;
+  const plan = topTier ? B.gen() : tg(bi,kind);
+  const opps = topTier ? B.opps : [TRAINERS[bi][kind<2?0:1]];
+  const P = setupBottom(starter, plan.pHP);
+  const O = setupTop(opps, plan.oHP);
+  sfx.start();
+  const oppNames = O.map(o=>o.card.n).join(' en ');
+  if(isGym) say('Gym-gevecht om de '+B.name+' badge! Versla '+oppNames+'! En denk eraan: geen hulpjes!');
+  else if(kind===4) say('Oefenronde vijf: net zo zwaar als het echte gym-gevecht, maar nog met hulpjes! Versla '+oppNames+'!');
+  else say('Oefenronde '+(kind+1)+'! '+oppNames+' daagt je uit. Je mag hulpjes gebruiken!');
+  await sleep(400); if(token!==battleToken) return;
+  await banner('<div class="brow"><span class="bemo">'+(isGym?B.emo:'⚔️')+'</span></div>'+
+               (isGym?'Gym-gevecht':'Ronde '+(kind+1))+': versla <span style="color:var(--gold)">'+oppNames+'</span>!', 2300);
+  if(token!==battleToken) return;
+  for(const st of plan.steps){
+    if(token!==battleToken) return;
+    if(O.every(o=>o.hp<=0)) break;
+    if(st.w==='P'){
+      let t=O[st.t||0]; if(t.hp<=0) t=O.find(o=>o.hp>0);
+      if(!t) break;
+      if(st.k==='hit')   await pAttack(P,t,token,{d:st.d});
+      if(st.k==='combo') await pAttack(P,t,token,{combo:[st.a,st.b]});
+      if(st.k==='mul')   await pAttack(P,t,token,{mul:[st.a,st.b]});
+      if(st.k==='dbl')   await pAttack(P,t,token,{dbl:st.a});
+    } else {
+      if(st.k==='ohit'){ const A=(O[st.o||0].hp>0)?O[st.o||0]:O.find(o=>o.hp>0); if(A) await oAttack(A,P,st.d,token); }
+      if(st.k==='oduo') await oDuo(O,P,st.a,st.b,token);
+    }
+  }
+  if(token!==battleToken) return;
+  if(O.every(o=>o.hp<=0)){
+    await sleep(400);
+    if(isGym) ceremony(bi,P);
+    else trainerWin(bi,kind,P);
+  }
+}
+function trainerWin(bi,k,P){
+  trainersDone[bi] |= (1<<k); saveProg();
+  FX.confetti=true; confettiBurst();
+  const r5=(k===4);
+  $('#bw-emo').textContent='⭐';
+  $('#bw-title').textContent='Ronde '+(k+1)+' gewonnen!';
+  $('#bw-sub').textContent= r5
+    ? 'Dat was net zo moeilijk als het echte gym-gevecht. Je bent er klaar voor!'
+    : 'Goed geoefend met '+P.card.n+'! Op naar ronde '+(k+2)+'.';
+  $('#bw-next').textContent='Naar de kaart';
+  say(r5 ? 'Ronde vijf gehaald! Jij bent klaar voor het echte gym-gevecht!' : 'Gewonnen! Goed geoefend. Op naar de volgende ronde!');
+  sfx.win();
+  $('#badgewin').classList.remove('hidden');
+}
+function ceremony(bi,P){
+  const B=BADGES[bi], master=(bi===8);
+  FX.confetti=true; confettiBurst(); confettiBurst();
+  $('#bw-emo').textContent = master ? '🏆' : B.emo;
+  $('#bw-title').textContent = master ? 'POKÉMON MASTER!' : 'De '+B.name+'-badge is van jou!';
+  $('#bw-sub').textContent = master ? 'Je hebt de hele Pokémon League gewonnen!' : 'Goed gerekend met '+P.card.n+'!';
+  $('#bw-next').textContent = master ? 'Naar de league' : 'Verder!';
+  say(master ? 'Jaaa! Jij bent de Pokémon Master! Je hebt de Pokémon League gewonnen!' : 'Gefeliciteerd! De '+B.name+' badge is van jou!');
+  sfx.win();
+  if(leagueProg<=bi){ leagueProg=bi+1; saveProg(); }
+  $('#badgewin').classList.remove('hidden');
+}
+$('#bw-next').onclick = ()=>{
+  sfx.tap();
+  FX.confetti=false; FX.parts.length=0;
+  $('#badgewin').classList.add('hidden');
+  openLeague();
+};
+
+/* init */
+renderSlot(0); renderSlot(1); updateFight();
+showScreen('home');
+</script>
+</body>
+</html>
